@@ -1,0 +1,8 @@
+import { open, shot } from './lib.mjs';
+const { browser, page, errs } = await open({ w: 412, h: 915 }); await page.waitForFunction(() => window.__G && __G.Game.state === 'menu', null, { timeout: 25000 });
+const mean = () => page.evaluate(() => { const c = document.querySelector('canvas'), k = document.createElement('canvas'); k.width = 48; k.height = 96; __G.Gfx.render(); const x = k.getContext('2d'); x.drawImage(c, 0, 0, 48, 96); return [...x.getImageData(0, 0, 48, 96).data]; });
+await page.evaluate(() => { const { Game, Quality } = __G; Quality.set && Quality.set(3); Game.begin('tubbs', 0); for (let i = 0; i < 90; i++) Game.update(1 / 60); });
+await page.evaluate(() => { __G.Gfx.render(); __G.Gfx.render(); }); const a = await mean(); await shot(page, 'lost_before');
+const r = await page.evaluate(async () => { const gl = __G.Gfx.r.getContext(), x = gl.getExtension('WEBGL_lose_context'); if (!x) return 'no ext'; x.loseContext(); await new Promise(r => setTimeout(r, 300)); const st = __G.Game.state; x.restoreContext(); await new Promise(r => setTimeout(r, 1500)); return 'lost then restored, state while lost: ' + st + ', now lost=' + gl.isContextLost(); }); console.log(r);
+await page.evaluate(() => { if (__G.Game.state === 'pause') __G.Game.resume(); __G.Gfx.render(); __G.Gfx.render(); }); const b = await mean(); await shot(page, 'lost_after');
+let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); console.log('mean pixel difference', (d / a.length).toFixed(2)); console.log(errs.filter(e => !/ReadPixels/.test(e)).join('\n').slice(0, 1500)); await browser.close();

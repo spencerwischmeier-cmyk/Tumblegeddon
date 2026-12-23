@@ -1,0 +1,10 @@
+import { open, shot } from './lib.mjs';
+const { browser, page, errs } = await open();
+const t0 = Date.now();
+await page.waitForFunction(() => window.__G && __G.Game.state === 'play', null, { timeout: 30000 }).catch(e => console.log('wait fail', e.message));
+console.log('boot ms', Date.now() - t0);
+await page.evaluate(() => { const { Game, Gfx } = __G; for (let i = 0; i < 30; i++) Game.update(1 / 60); Gfx.render(); });
+await shot(page, 's1_portrait');
+console.log(await page.evaluate(() => ({ calls: __G.Gfx.calls, tris: __G.Gfx.tris, ribbons: __G.T.ribbons.length, hMin: __G.T.hMin, hMax: __G.T.hMax, water: __G.T.water, solids: __G.T.sol.n, y: __G.P.y })));
+console.log(errs.join('\n').slice(0, 4000));
+await browser.close();

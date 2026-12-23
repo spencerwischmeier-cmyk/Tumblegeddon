@@ -1,0 +1,5 @@
+import { open, shot } from './lib.mjs';
+const { browser, page, errs } = await open({ w: 390, h: 844, dpr: 2, test: { manual: true, keep: true, seed: 4242 } }); await page.waitForFunction(() => window.__G && __G.Game.state === 'menu', null, { timeout: 25000 });
+await page.evaluate(() => { const { Game, P, S, E, FI, Cam } = __G; __G.Save.data.tips = { all: 1 }; __G.Save.data.runs = 9; Game.begin('tubbs', 0); __G.Run.t = 300; for (let i = 0; i < 240; i++) { P.hp = S.maxHp; Game.update(1 / 60); if (Game.state !== 'play') { __G.Run.pending = 0; Game.after = null; Game.resume(); } } });
+for (let t = 0; t < 4; t++) { const r = await page.evaluate(t => { const Q = __G.Quality; (Q.apply || Q.set).call(Q, t); __G.Game.update(1 / 600); for (let i = 0; i < 3; i++) __G.Gfx.render(); return { t, dpr: __G.Gfx.dpr, post: __G.Gfx.post, msaa: __G.Gfx.msaa, sh: __G.Gfx.shSize, calls: __G.Gfx.calls, tris: __G.Gfx.tris, foes: Q.foes }; }, t); console.log(JSON.stringify(r)); await shot(page, 'tier' + t); }
+console.log(errs.filter(e => !/ReadPixels/.test(e)).join('\n').slice(0, 1500)); await browser.close();

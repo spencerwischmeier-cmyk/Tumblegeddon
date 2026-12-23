@@ -1,0 +1,38 @@
+// Draws the app icon and the link preview from the game's own models.
+import { open } from '../test/lib.mjs'; import fs from 'fs';
+const save = (f, u) => fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64'));
+{ // ---------- icon: Tubbs, mouth open, on a sunburst patch ----------
+  const { browser, page, errs } = await open({ w: 600, h: 600 }); await page.waitForFunction(() => window.__G && __G.Game.state === 'menu', null, { timeout: 25000 });
+  const out = await page.evaluate(() => {
+    const { Gfx, U, Hero, objMat, THREE, Quality } = __G, N = 1024, r = Gfx.r; Quality.apply(3); const HB = window.__HB, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), cam = new THREE.PerspectiveCamera(24, 1, .1, 60), buf = new Uint8Array(N * N * 4);
+    U.uFog.value.x = 0; U.uCloud.value.x = 0; U.uShP.value.x = 0; U.uDirect.value = 1; U.uSunDir.value.set(.5, .72, .62).normalize(); U.uSunCol.value.set(1.75, 1.64, 1.46); U.uSkyCol.value.set(.62, .66, .8); U.uGndCol.value.set(.5, .4, .42); U.uGrade.value.set(1.12, 1.06, 1, 0); U.uTint.value.set(1, 1, 1);
+    const m = objMat({ bones: 12, knit: 1 }), g = Hero.geo('tubbs'), me = new THREE.Mesh(g, m), sc = new THREE.Scene(); sc.add(me); me.frustumCulled = false; me.rotation.set(0, .5, 0); me.updateMatrixWorld(); const B = m.uniforms.uBones.value, src = Hero.bones(); for (let i = 0; i < B.length; i++) B[i].identity();
+    const T = new THREE.Matrix4(), R = new THREE.Matrix4(), T2 = new THREE.Matrix4(); const about = (i, px, py, pz, rx, s = 1) => { T.makeTranslation(px, py, pz); R.makeRotationX(rx).scale(new THREE.Vector3(s, s, s)); T2.makeTranslation(-px, -py, -pz); B[i].copy(T).multiply(R).multiply(T2); };
+    about(5, 0, 1.52, .12, .5); about(8, 0, 1.985, .27, 0, .001); m.uniforms.uBend.value.set(.03, -.05, 0, 0); cam.position.set(0, 1.95, 4.75); cam.lookAt(.03, 1.55, 0); cam.updateMatrixWorld(); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, buf); r.setRenderTarget(null);
+    const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h || w; return c; }, sp = cv(N), sx = sp.getContext('2d'), im = sx.createImageData(N, N); for (let y = 0; y < N; y++) im.data.set(buf.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4); sx.putImageData(im, 0, 0);
+    const ink = '#2b1b3d', sil = cv(N), lx = sil.getContext('2d'); lx.drawImage(sp, 0, 0); lx.globalCompositeOperation = 'source-in'; lx.fillStyle = ink; lx.fillRect(0, 0, N, N);
+    const draw = (full, k, round) => { const c = cv(N), x = c.getContext('2d'); if (round) { x.beginPath(); x.roundRect(0, 0, N, N, 228); x.clip(); }
+      x.fillStyle = '#ffc62b'; x.fillRect(0, 0, N, N); x.save(); x.translate(N / 2, N * .56); x.fillStyle = '#ffdc5c'; for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); x.beginPath(); x.moveTo(0, 0); x.lineTo(N * 1.1, -N * .145); x.lineTo(N * 1.1, N * .145); x.fill(); } x.restore();
+      const G = x.createRadialGradient(N / 2, N * .5, N * .1, N / 2, N * .55, N * .78); G.addColorStop(0, '#fff6b400'); G.addColorStop(1, '#ff8a2ba8'); x.fillStyle = G; x.fillRect(0, 0, N, N);
+      const q = full ? N * .115 : N * .052; x.strokeStyle = '#fffdf2'; x.lineWidth = 17; x.lineCap = 'round'; x.setLineDash([50, 40]); x.beginPath(); if (full) x.arc(N / 2, N / 2, N * .4, 0, 7); else x.roundRect(q, q, N - 2 * q, N - 2 * q, 182); x.stroke(); x.setLineDash([]);
+      const s = N * k, ox = (N - s) / 2, oy = full ? N - s + 92 : N * .54 - s * .5 + N * .02; for (const [w, src] of [[31, sil]]) for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; x.drawImage(src, ox + Math.cos(a) * w * k, oy + Math.sin(a) * w * k + 6, s, s); } x.drawImage(sp, ox, oy, s, s);
+      if (round) { x.strokeStyle = ink; x.lineWidth = 40; x.beginPath(); x.roundRect(0, 0, N, N, 228); x.stroke(); } return c.toDataURL('image/png'); };
+    return { any: draw(false, 1.08, true), full: draw(false, 1.08, false), mask: draw(true, .93, false), sprite: sp.toDataURL('image/png') };
+  });
+  for (const k in out) save(`art/icon-${k}.png`, out[k]); console.log(errs.filter(e => !/ReadPixels/.test(e)).join('\n').slice(0, 800) || 'icon ok'); await browser.close();
+}
+
+{ // ---------- link preview: a sock outrunning the laundry ----------
+  const { browser, page, errs } = await open({ w: 1200, h: 630, dpr: 1.5, test: { manual: true, keep: true, seed: +(process.env.SEED || 21) } }); await page.waitForFunction(() => window.__G && __G.Game.state === 'menu', null, { timeout: 25000 });
+  await page.evaluate(() => {
+    const { Game, P, S, E, FI, Cam, Hero, Gfx, Quality, Director, Run, T, World, U, Nature, Fx, makeWeapon, Arms } = __G; Quality.apply(3); __G.Save.data.tips = { a: 1 }; __G.Save.data.runs = 9; __G.Save.data.set.nums = false; Game.begin('tubbs', 0); Director.update = () => {}; Arms.list = [];
+    // a spot that falls away behind the hero, so the crowd stacks up the hill
+    let best = -1e9, bx = 0, bz = 0, ba = 0; for (let k = 0; k < 5000; k++) { const x = (Math.random() - .5) * 220, z = (Math.random() - .5) * 220, a = Math.random() * 6.283, h = T.height(x, z), f = [3, 6].map(d => T.height(x + Math.sin(a) * d, z + Math.cos(a) * d) - h), b = [6, 12, 20].map(d => T.height(x - Math.sin(a) * d, z - Math.cos(a) * d) - h); if (T.solidTop(x, z, h + 3) > h + .1 || f.some(v => v > .2 || v < -2.2)) continue; const v = b[0] * .8 + b[1] * .9 + b[2] * .35 - Math.abs(b[0] - 1.4) * 1.2 - Math.abs(b[1] - 3.2) - Math.max(0, b[2] - 6); if (v > best) { best = v; bx = x; bz = z; ba = a; } }
+    P.spawn(bx, bz, ba); Cam.yaw = ba; Cam.snap(); const kinds = ['bunny', 'bunny', 'peg', 'spool', 'towel', 'moth', 'stain', 'bunny', 'shirt', 'soap']; for (let i = 0; i < 74; i++) { const q = i / 74, d = 5.2 + q * 25, a = ba + Math.PI + (Math.random() - .5) * (2.1 - q * .7); E.spawn(FI[kinds[i % kinds.length]], bx + Math.sin(a) * d, bz + Math.cos(a) * d, { instant: 1 }); }
+    for (let i = 0; i < 46; i++) { P.hp = S.maxHp; P.inv = 0; P.x = bx; P.z = bz; P.vx = P.vz = 0; P.yaw = ba; Game.update(1 / 60); } P.x = bx; P.z = bz; const gy = T.height(bx, bz); P.y = gy + .95; P.vy = 7; P.ground = false; P.vx = Math.sin(ba) * 11; P.vz = Math.cos(ba) * 11; for (let i = 0; i < 26; i++) { Hero.jawT = 1; Hero.flash = 0; P.inv = 0; Hero.update(1 / 60); }
+    P.hp = S.maxHp; Fx.number = () => {}; const f = [Math.sin(ba), Math.cos(ba)], r = [f[1], -f[0]], c = Gfx.cam; Game.update(1e-4); Hero.flash = 0; P.inv = 0; P.yaw = ba + .32; Hero.update(1e-4);
+    c.clearViewOffset(); c.fov = 42; c.position.set(bx + f[0] * 5.6 + r[0] * -.3, gy + 1.15, bz + f[1] * 5.6 + r[1] * -.3); c.lookAt(bx + r[0] * -1.62, gy + 2.12, bz + r[1] * -1.62); c.updateProjectionMatrix(); c.updateMatrixWorld(); Gfx.aim(); Nature.update(); Gfx.render(); Gfx.render();
+    for (const id of ['hud', 'touch', 'btnJump', 'btnSlide', 'prompts', 'toast', 'hint', 'hurt', 'low', 'speed']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; } const l = document.createElement('div'); l.innerHTML = '<div class="logo" style="font-size:128px;-webkit-text-stroke-width:22px"><span>Tumble</span><span>geddon</span></div><p style="margin:16px 0 0;font:600 33px/1.2 Fredoka;color:#fff;-webkit-text-stroke:9px #2b1b3d;paint-order:stroke fill;text-align:center">One lost sock. Ten angry minutes.</p>'; l.id = 'menuX'; l.style.cssText = 'position:absolute;left:44px;top:96px;width:610px;text-align:center'; document.getElementById('app').appendChild(l);
+  });
+  await page.waitForTimeout(500); await page.screenshot({ path: 'art/share.png' }); console.log(errs.filter(e => !/ReadPixels/.test(e)).join('\n').slice(0, 800) || 'share ok'); await browser.close();
+}

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tumblegeddon</title>
+<meta name="claude:search" content="Tumblegeddon is a 3D survivor roguelike you play in the browser on a phone or computer, by touch, keyboard or PS5 controller. You are a lost sock sliding down giant quilt, denim and flannel hills while weapons fire by themselves at swarms of dust bunnies, moths and runaway spools. Level up, open gold washers, beat bosses and last ten minutes. Bright, chunky low-poly laundry world.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2b1b3d">
+<style>
+/*FONTS*/
+/*CSS*/
+</style>
+</head>
+<body>
+<div id="app" class="s-boot">
+  <canvas id="gl"></canvas>
+  <div id="speed"></div><div id="hurt"></div><div id="low"></div>
+  <div id="touch"></div>
+
+  <!-- in-run display -->
+  <div id="hud" class="hide">
+    <div id="xpbar"><i></i></div>
+    <div id="hleft">
+      <div id="hp"><i></i><b></b></div>
+      <div id="stats"><span id="lv">Lv 1</span><span id="coins"></span><span id="kills"></span></div>
+      <div id="slots"></div>
+    </div>
+    <div id="hmid"><div id="clock">10:00</div><div id="boss" class="hide"><b></b><div><i></i></div></div></div>
+    <div id="hright"><button id="btnPause" class="b" aria-label="Pause"><s></s><s></s></button><div id="map"><canvas id="mini" width="184" height="184"></canvas></div><div id="fps"></div></div>
+    <div id="banner"><b></b><span></span></div>
+    <div id="hint"></div>
+    <button class="act" id="btnSlide" aria-label="Slide" tabindex="-1"><span>Slide<small>Shift</small></span></button>
+    <button class="act" id="btnJump" aria-label="Jump" tabindex="-1"><span>Jump<small>Space</small></span></button>
+  </div>
+  <div id="joyBase"><div id="joyKnob"></div></div>
+
+  <!-- screens -->
+  <section id="boot" class="scr"><div class="logo"><span>Tumble</span><span>geddon</span></div><div id="load"><i></i></div><p id="loadmsg">Sorting the socks</p></section>
+  <section id="menu" class="scr hide"></section>
+  <section id="setup" class="scr hide"></section>
+  <section id="shop" class="scr hide"></section>
+  <section id="options" class="scr hide"></section>
+  <section id="level" class="scr veil hide"></section>
+  <section id="prize" class="scr veil hide"></section>
+  <section id="deal" class="scr veil hide"></section>
+  <section id="pause" class="scr veil hide"></section>
+  <section id="results" class="scr veil hide"></section>
+  <div id="prompts" aria-hidden="true"></div><div id="toast" role="status"></div>
+</div>
+<script>/*THREE*/</script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+/*GAME*/
+})();
+</script>
+</body>
+</html>
