@@ -127,7 +127,7 @@ const T = {
     this.makeSplat(a);
     World.build(R);
     this.buildSolidGrid(); Nature.bakeAO();
-    this.updateMesh(L); Nature.build(L);
+    this.updateMesh(L); Nature.build(L); Gfx.bake();
   },
   avgH(x, z, r) { let s = 0, n = 0; for (let k = 0; k < 24; k++) { const a = k * 2.4, q = r * sqrt(k / 24); s += this.height(x + cos(a) * q, z + sin(a) * q); n++; } return s / n; },
   flatten(x, z, r, soft, h) {
@@ -211,7 +211,7 @@ const T = {
     }
     this.pos.needsUpdate = this.nor.needsUpdate = this.occ.needsUpdate = true;
     if (first) {
-      this.mat = terrainMat();
+      this.mat = this.mat || terrainMat();
       const C = 4, cw = GN / C;
       for (let cj = 0; cj < C; cj++) for (let ci = 0; ci < C; ci++) {
         const idx = new Uint16Array(cw * cw * 6); let q = 0;
@@ -221,76 +221,102 @@ const T = {
           q += 6;
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', this.pos); g.setAttribute('aN', this.nor); g.setAttribute('aOcc', this.occ); g.setIndex(new THREE.BufferAttribute(idx, 1));
-        const m = new THREE.Mesh(g, this.mat); m.renderOrder = 6; m.matrixAutoUpdate = false; m.userData.cast = true;
-        m.userData.c = [(ci + .5) * cw * GS - GH, (cj + .5) * cw * GS - GH, cw * GS * .7072];
+        const m = new THREE.Mesh(g, this.mat); m.renderOrder = 6; m.matrixAutoUpdate = false; m.userData.cast = m.userData.still = true;
+        m.frustumCulled = false; m.userData.at = [ci * cw, cj * cw, cw]; m.userData.box = [ci * cw * GS - GH, (ci + 1) * cw * GS - GH, 0, 0, cj * cw * GS - GH, (cj + 1) * cw * GS - GH];
         Gfx.scene.add(m); this.meshes.push(m);
       }
     }
-    for (const m of this.meshes) { const [x, z, r] = m.userData.c, y = (this.hMin + this.hMax) / 2; m.geometry.boundingSphere = new THREE.Sphere(V3(x, y, z), hypot(r, (this.hMax - this.hMin) / 2)); }
+    for (const m of this.meshes) { const [a, c, w] = m.userData.at, b = m.userData.box; let lo = 1e9, hi = -1e9; for (let j = c; j <= c + w; j++) for (let i = a; i <= a + w; i++) { const h = H[j * W + i]; if (h < lo) lo = h; if (h > hi) hi = h; } b[2] = lo; b[3] = hi; m.geometry.boundingSphere = this.big || (this.big = new THREE.Sphere(V3(), 1e5)); }
     Look.apply(L);
   }
 };
 
 /* ---------- ground material ---------- */
 const FS_TERRAIN = `
-varying vec3 vW,vN; varying vec2 vO2;
+varying vec3 vW,vN,vQ,vS1,vS2; varying vec2 vO2; varying vec4 vG;
 ${GLSL_LIGHT}
 ${GLSL_HASH}
-uniform highp sampler2DArray uPat; uniform sampler2D uSplat,uAO;
-uniform vec3 uPA[8],uPB[8],uCl[6],uThread,uRibA,uRibB,uSnowCol; uniform vec4 uQ; uniform float uSnow,uFlat,uWater;
+uniform highp sampler2DArray uPat; uniform sampler2D uSplat,uAO,uFold,uNoise;
+uniform vec3 uPA[8],uPB[8],uCl[6],uThread,uRibA,uRibB,uSnowCol; uniform vec4 uQ; uniform vec3 uFo; uniform float uSnow,uFlat,uWater,uStrata;
 void main(){
   vec3 fn=normalize(cross(dFdx(vW),dFdy(vW))); if(fn.y<0.) fn=-fn;
-  vec3 n=normalize(mix(normalize(vN),fn,uFlat));
-  vec4 sp=texture(uSplat,vW.xz/${(2 * GH).toFixed(1)}+.5);
-  float dist=length(vW-cameraPosition), ao=vO2.x*texture(uAO,vW.xz/${(2 * GH).toFixed(1)}+.5).r;
-  float snowK=0.;
-  // patchwork
-  vec2 q=mat2(.92,.39,-.39,.92)*vW.xz*uQ.x; q+=.07*vec2(sin(q.y*1.7+1.),cos(q.x*1.9));
-  vec2 dx=dFdx(q), dy=dFdy(q), id=floor(q), f=q-id;
-  float r1=h21(id), r2=h21(id+41.7);
-  vec4 pt=textureGrad(uPat,vec3(f*uQ.y,floor(r1*7.99)),dx*uQ.y,dy*uQ.y);
-  int ci=int(r2*7.99); vec3 alb=mix(uPA[ci],uPB[ci],pt.r);
-  alb=mix(alb,uThread,pt.g*uQ.w);
-  vec2 e=f*2.-1., e5=e*e*e*e*e; float seam=max(abs(e5.x*e.x),abs(e5.y*e.y)); seam*=seam;
-  float nearK=1.-smoothstep(40.,120.,dist);
-  vec2 pn=e5*mat2(.92,.39,-.39,.92);
-  vec3 nn=n; nn.xz+=pn*uQ.z*nearK; alb*=1.-seam*.42*min(1.,uQ.z*3.);
-  alb*=.86+.28*sp.a;
-  // satin slide
-  float rd=(sp.r-.5)*8., rib=smoothstep(-.06,.06,rd), gloss=0.;
-  // cliffs read as stacks of folded laundry
-  float cl=smoothstep(.76,.66,fn.y)*(1.-rib);
-  if(cl>.001){
-    float y=vW.y*.8+(sp.a-.5)*1.1+sin(vW.x*.11)*.35+sin(vW.z*.13)*.35, b=floor(y), fy=y-b, fw=clamp(fwidth(y)*2.2-.25,0.,1.);
-    vec3 c=uCl[int(h21(vec2(b,floor(vW.x*.016)+floor(vW.z*.016)*7.))*5.99)];
-    vec3 cm=(uCl[0]+uCl[1]+uCl[2]+uCl[3]+uCl[4])*.2; c=mix(c,cm,fw*.75); c*=mix(.42+.58*smoothstep(0.,.3,fy)*smoothstep(1.02,.8,fy),.84,fw); c*=1.+.2*smoothstep(.5,.75,fy)*(1.-fw);
-    alb=mix(alb,c,cl); nn=mix(nn,normalize(vec3(fn.x,fn.y+(fy-.45)*1.1*(1.-fw),fn.z)),cl);
+  vec3 sn=normalize(vN), n=normalize(mix(sn,fn,uFlat));
+  vec2 muv=vW.xz/${(2 * GH).toFixed(1)}+.5; vec4 sp=texture(uSplat,muv);
+#ifdef TOP
+  float dist=60.;
+#else
+  float dist=length(vW-cameraPosition);
+#endif
+  float ao=vO2.x*texture(uAO,muv).r, gloss=0., rd=(sp.r-.5)*8., rib=smoothstep(-.06,.06,rd), nearK=1.-smoothstep(40.,120.,dist);
+  // big soft creases, two sizes laid over each other up close
+  vec4 fo=texture(uFold,vW.xz*uFo.x); vec2 gx=dFdx(vW.xz), gy=dFdy(vW.xz); if(uDetail>.5&&dist<110.){ mat2 m=mat2(.8,.6,-.6,.8)*uFo.x*.31; fo=fo*.6+.4*textureGrad(uFold,m*vW.xz,m*gx,m*gy); } vec2 ft=(fo.rg-.5)*2.;
+  // what covers what: cliffs, then snow, then the satin slides. Whatever is hidden underneath is never worked out.
+  float cl=smoothstep(.77,.67,fn.y*.55+sn.y*.45+(fo.b-.5)*.12)*(1.-rib), snowK=0.;
+  if(uSnow>0.) snowK=smoothstep(0.,.05,fn.y*.3+sn.y*.7-.79+(sp.a-.5)*.26+(textureGrad(uNoise,vW.xz*.043,gx*.043,gy*.043).r-.5)*.34)*uSnow*(1.-rib*.96);
+  vec3 alb=uSnowCol, nn=n;
+  if(max(cl,max(snowK,rib))<.996){
+    // patchwork
+    vec2 q=vQ.xy, id=floor(q), f=q-id, dx=mat2(.92,.39,-.39,.92)*gx*uQ.x, dy=mat2(.92,.39,-.39,.92)*gy*uQ.x;
+    float r1=h21(id), r2=h21(id+41.7);
+    vec4 pt=textureGrad(uPat,vec3(f*uQ.y,floor(r1*7.99)),dx*uQ.y,dy*uQ.y);
+    int ci=int(r2*7.99); alb=mix(uPA[ci],uPB[ci],pt.r);
+    vec2 e=f*2.-1., e5=e*e*e*e*e; float seam=max(abs(e5.x*e.x),abs(e5.y*e.y)); seam*=seam;
+    alb*=(1.-seam*.46*min(1.,uQ.z*3.))*(.78+.3*pt.a);
+    alb=mix(alb,uThread*(.8+.2*pt.a),pt.g*uQ.w);
+    nn.xz+=e5*mat2(.92,.39,-.39,.92)*uQ.z*nearK+ft*uFo.y*(1.-rib*.8);
+    alb*=(.86+.28*sp.a)*(.68+.4*fo.a);
+#ifndef TOP
+    if(uDetail>1.5&&dist<70.) nn=bump(normalize(nn),pt.a,.3*uQ.z*(1.-dist/70.)*(1.-rib));
+#endif
   }
-  if(uSnow>0.){
-    float s=smoothstep(.70,.86,fn.y+(sp.a-.5)*.34)*uSnow*(1.-rib*.96);
-    alb=mix(alb,uSnowCol*(.86+.14*sp.a),s); nn=normalize(mix(nn,n,s*.7)); snowK=s;
+  // cliffs read as stacks of folded laundry
+  if(cl>.001){
+    float hy=vW.y<uStrata?vW.y*.8:uStrata*.8+(vW.y-uStrata)*.27, y=hy+(sp.a-.5)*1.1+vQ.z, b=floor(y), fy=y-b, fw=clamp(fwidth(y)*2.2-.25,0.,1.), rh=h21(vec2(b,floor(vW.x*.016)+floor(vW.z*.016)*7.));
+    vec3 c=uCl[int(rh*5.99)], cm=(uCl[0]+uCl[1]+uCl[2]+uCl[3]+uCl[4])*.2; float hem=smoothstep(.03,.0,abs(abs(fy-.42)-.1)-.03)*step(.62,fract(rh*7.3)); c=mix(c,uThread*.92,hem*(1.-fw)*.85);
+    vec2 cu=normalize(vec2(-sn.z,sn.x)+1e-4); vec4 fc=dist<130.?textureGrad(uFold,vec2(dot(vW.xz,cu)*.07,vW.y*.16),vec2(dot(gx,cu)*.07,dFdx(vW.y)*.16),vec2(dot(gy,cu)*.07,dFdy(vW.y)*.16)):vec4(.5,.5,.5,.74); vec3 cn=normalize(mix(fn,sn,.62)); float side=(fc.r-.5)*2.;
+    c=mix(c,cm,fw*.7)*mix((.36+.64*smoothstep(0.,.2,fy)*smoothstep(1.02,.86,fy))*(.78+.28*fc.a),.84,fw)*(1.+.22*smoothstep(.5,.78,fy)*(1.-fw));
+    float bow=fy*2.-1.; alb=mix(alb,c,cl); nn=mix(nn,normalize(cn+vec3(-cn.z,0.,cn.x)*side*.42*(1.-fw)+vec3(0.,(bow*bow*bow*1.15+.1)*(1.-fw),0.)),cl);
+  }
+  if(snowK>0.){
+    float lip=snowK*(1.-snowK)*4.;
+    alb=mix(alb,uSnowCol*(.80+.26*fo.a),snowK)*(1.-lip*.3); nn=normalize(mix(nn,normalize(sn+vec3(ft.x,0.,ft.y)*uFo.z),snowK*.94));
   }
   if(rib>.001){
     float a=atan(sp.b-.5,sp.g-.5)*.15915, cr=${RIB_HW.toFixed(2)}-rd, ch=fract(a-cr*.11-uTime*.55);
-    float arrow=smoothstep(.0,.05,ch)*smoothstep(.4,.35,ch)*smoothstep(.35,.6,rd);
-    vec3 c=mix(uRibA,uRibB,arrow*.75+.12*sin(cr*2.4)); 
+    float arrow=smoothstep(.0,.05,ch)*smoothstep(.4,.35,ch)*smoothstep(.35,.6,rd), wv=.5+.5*sin(cr*2.1+1.1*sin(a*6.283-uTime*1.1)+.5*sin(cr*.9+a*12.566));
+    vec3 c=mix(uRibA*(.88+.18*wv),uRibB,arrow*.75);
     float hem=smoothstep(.16,.2,rd)*smoothstep(.34,.3,rd); c=mix(c,uThread,hem*.8*step(.35,fract(a*5.)));
-    alb=mix(alb,c,rib); gloss=rib*.24; nn=normalize(mix(nn,n+vec3(0.,.15,0.),rib));
+    alb=mix(alb,c,rib); gloss=rib*.3; vec3 rn=normalize(mix(sn,fn,uFlat*.4)+vec3(0.,.15,0.));
+#ifndef TOP
+    if(uDetail>.5&&dist<80.) rn=bump(rn,wv,.13*(1.-dist/80.));
+#endif
+    nn=normalize(mix(nn,rn,rib));
   }
-  // suds line round the ponds
-  float wd=vW.y-uWater; if(wd<1.4){ float k=smoothstep(.9,.0,wd+(sp.a-.5)*.9); alb=mix(alb,alb*.72,k*step(0.,wd)); alb=mix(alb,vec3(.95),smoothstep(.22,.05,abs(wd-.1))*.8); }
-  alb*=1.-smoothstep(.0,3.3,-wd)*.2;
-  if(uDetail>.5&&dist<34.){ vec4 w=texture(uWeave,vW.xz*.85); float k=(1.-smoothstep(10.,34.,dist))*(1.-cl*.6); alb*=1.+(w.r-.5)*.36*k; nn.xz+=(w.ba-.5)*.5*k; }
+  // the ponds: wet edges, a line of suds, dancing light on the bottom
+  float wd=vW.y-uWater;
+  if(wd<1.4){
+    float k=smoothstep(.9,.0,wd+(sp.a-.5)*.9)*step(0.,wd); alb*=1.-.36*k; gloss=max(gloss,.2*k); alb=mix(alb,vec3(.95),smoothstep(.22,.05,abs(wd-.1))*.8);
+    if(wd<0.){ float a=texture(uNoise,vW.xz*.21+uTime*vec2(.022,.013)).g-texture(uNoise,vW.xz*.29-uTime*vec2(.016,.021)).b, ca=max(0.,1.-abs(a)*4.5); alb*=.9+.75*ca*ca*smoothstep(0.,-.4,wd); alb*=1.-smoothstep(.0,3.3,-wd)*.2; }
+  }
+#ifdef TOP
+  float day=clamp((dot(nn,uSunDir)+.28)/1.28,0.,1.)*mix(1.,uFarP.y>.5?farShade(vW,sn):1.,.88)*dot(uSunCol,vec3(.3333))+dot(uSkyCol,vec3(.3333))*ao;
+  gl_FragColor=vec4(sqrt(clamp(alb,0.,1.)),clamp(day*.5,0.,1.));
+#else
+  if(uDetail>.5&&dist<34.){ vec4 w=texture(uWeave,vW.xz*.85); float k=(1.-smoothstep(10.,34.,dist))*(1.-cl*.6)*(1.-rib*.7); alb*=1.+(w.r-.5)*.36*k; nn.xz+=(w.ba-.5)*.5*k; }
   nn=normalize(nn);
-  float sh=shadowAt(vW,fn)*vO2.y;
-  vec3 c=lit(alb,nn,vW,gloss,sh,ao);
-  if(snowK>.2&&dist<46.){ vec2 g=vW.xz*9., gi=floor(g); float r=h21(gi); c+=step(.988,r)*smoothstep(.42,.05,length(fract(g)-.5))*pow(.5+.5*sin(r*900.+dot(cameraPosition.xz,vec2(2.1,1.7))),6.)*uSunCol*3.*sh*snowK*(1.-dist/46.); }
-  gl_FragColor=vec4(finish(fogged(c,vW)),1.);
+  float sh=shadowTap(vS1,vS2)*vO2.y;
+  vec3 c=lit(alb,nn,vW,gloss,sh,ao,uGndCol,snowK>.5?.4:.26,1.);
+  if(snowK>.2&&dist<46.){ vec2 g=vW.xz*9., gi=floor(g); float r=h21(gi); c+=step(.985,r)*smoothstep(.42,.05,length(fract(g)-.5))*pow(.5+.5*sin(r*900.+dot(cameraPosition.xz,vec2(2.1,1.7))),6.)*uSunCol*3.6*sh*snowK*(1.-dist/46.); }
+  gl_FragColor=vec4(finish(mix(c,vG.rgb,vG.a)),1.);
+#endif
 }`;
 function terrainMat() {
   const arr = n => ({ value: Array.from({ length: n }, () => V3()) });
-  const u = { ...DEF_ALL(), uPat: { value: null }, uPA: arr(8), uPB: arr(8), uCl: arr(6), uThread: { value: V3() }, uRibA: { value: V3() }, uRibB: { value: V3() }, uSnowCol: { value: V3() }, uQ: { value: new THREE.Vector4() }, uSnow: { value: 0 }, uFlat: { value: .6 } };
-  const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: `attribute vec4 aOcc,aN; uniform float uTime; ${GLSL_CLOUD} varying vec3 vW,vN; varying vec2 vO2; void main(){ vW=position; vN=aN.xyz; vO2=vec2(aOcc.x,cloudAt(position)); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, fragmentShader: FS_TERRAIN });
+  const u = { ...DEF_ALL(), uPat: { value: null }, uPA: arr(8), uPB: arr(8), uCl: arr(6), uThread: { value: V3() }, uRibA: { value: V3() }, uRibB: { value: V3() }, uSnowCol: { value: V3() }, uQ: { value: new THREE.Vector4() }, uFo: { value: V3() }, uSnow: { value: 0 }, uFlat: { value: .6 }, uStrata: { value: 12 } };
+  const vs = at => `attribute vec4 aOcc,aN; uniform float uTime; uniform vec4 uQ,uShP,uFarP; uniform vec3 uSunDir; uniform mat4 uSunVP,uFarVP; ${GLSL_CLOUD}${GLSL_FOG} varying vec3 vW,vN,vQ,vS1,vS2; varying vec2 vO2; varying vec4 vG;
+    void main(){ vW=position; vN=aN.xyz; vO2=vec2(aOcc.x,cloudAt(position)); vec2 q=mat2(.92,.39,-.39,.92)*vW.xz*uQ.x; vQ=vec3(q+.07*vec2(sin(q.y*1.7+1.),cos(q.x*1.9)),sin(vW.x*.11)*.35+sin(vW.z*.13)*.35);
+      vec3 n=normalize(vN); vS1=(uSunVP*vec4(vW+n*uShP.w,1.)).xyz*.5+.5; vS2=(uFarVP*vec4(vW+n*uFarP.w,1.)).xyz*.5+.5; vG=fogAt(vW,uSunDir); gl_Position=${at}; }`, m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs('projectionMatrix*viewMatrix*vec4(position,1.)'), fragmentShader: FS_TERRAIN });
+  m.userData.top = new THREE.ShaderMaterial({ defines: { TOP: 1 }, uniforms: u, vertexShader: vs(`vec4(position.x/${GH.toFixed(1)},position.z/${GH.toFixed(1)},0.,1.)`), fragmentShader: FS_TERRAIN, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
   m.userData.depth = new THREE.ShaderMaterial({ uniforms: { uSunVP: U.uSunVP }, vertexShader: 'uniform mat4 uSunVP; void main(){ gl_Position=uSunVP*vec4(position,1.); }', fragmentShader: FS_DEPTH, side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 6 });
   return m;
 }
@@ -301,10 +327,10 @@ const Look = {
     const m = T.mat.uniforms; m.uPat.value = PatTex.get(L.pattern);
     L.A.forEach((h, i) => m.uPA.value[i].copy(v3(h))); L.B.forEach((h, i) => m.uPB.value[i].copy(v3(h))); L.cliff.forEach((h, i) => m.uCl.value[i].copy(v3(h)));
     m.uThread.value.copy(v3(L.thread)); m.uRibA.value.copy(v3(L.ribA)); m.uRibB.value.copy(v3(L.ribB)); m.uSnowCol.value.copy(v3(L.snowCol));
-    m.uQ.value.set(1 / L.patch, L.repeat, L.puff, L.stitch); m.uSnow.value = L.snow; m.uFlat.value = L.flat;
+    m.uQ.value.set(1 / L.patch, L.repeat, L.puff, L.stitch); m.uSnow.value = L.snow; m.uFlat.value = L.flat; m.uFo.value.set(...L.fold); m.uStrata.value = lerp(T.hMin, min(T.hMax, 30), .42);
     U.uSunDir.value.set(...L.sun).normalize(); U.uSunCol.value.set(...L.sunCol); U.uSkyCol.value.set(...L.sky); U.uGndCol.value.set(...L.gnd);
     U.uFogCol.value.copy(v3(L.fog)); U.uFogSun.value.copy(v3(L.fogSun)); U.uFog.value.x = L.dens; U.uCloud.value.x = L.clouds;
-    U.uGrade.value.set(L.grade[0], L.grade[1], L.grade[2], 0); U.uTint.value.set(...L.tint);
+    U.uGrade.value.set(L.grade[0], L.grade[1], L.grade[2], 0); U.uTint.value.set(...L.tint); U.uShade.value.set(...L.shade); U.uGlow.value.set(...L.glow); U.uFog.value.z = lerp(T.hMin, min(T.hMax, 30), .3); U.uFog.value.w = L.mist;
     Sky.apply(L);
   }
 };

@@ -1,0 +1,11 @@
+// node test/gpu.mjs <file> [tiers] : how much drawing work a frame is, measured on a software renderer. Only useful for comparing builds.
+import { open } from './lib.mjs';
+const [, , file = 'build/game.html', tiers = '0,1,2,3', w = '844', h = '390', lvs = '0,1,2'] = process.argv; const { browser, page, errs } = await open({ w: +w, h: +h, dpr: 2, file, test: { manual: true, keep: true, seed: 4242 } });
+await page.waitForFunction(() => window.__G && __G.Game.state === 'menu', null, { timeout: 60000 });
+for (const lv of lvs.split(',')) { const row = []; for (const t of tiers.split(',')) row.push(await page.evaluate(([t, lv]) => {
+  const { Game, Quality, Save, Gfx, Run, P, S, E, FI, Cam, World } = __G; Save.data.runs = 9; Save.data.set.quality = t; Quality.choose(); const tick = n => { for (let i = 0; i < n; i++) { if (Game.state !== 'play') { Run.pending = 0; Game.after = null; Game.resume(); } P.hp = S.maxHp; Game.update(1 / 60); } };
+  let s = 5; const R = Math.random; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; if (Game.state !== 'menu') Game.toMenu(); Game.begin('tubbs', +lv); tick(40); const st = World.site.find(s => s.k === 'temple') || World.site[1]; P.spawn(st.x + 13, st.z + 9, 0); Cam.yaw = Math.atan2(-13, -9); P.yaw = Cam.yaw; Cam.pitch = .42; Cam.snap();
+  for (let i = 0; i < 120; i++) { const a = Cam.yaw + (Math.random() - .5) * 2.2, r = 6 + Math.random() * 26; E.spawn(FI[['bunny', 'moth', 'peg', 'spool', 'stain', 'shirt', 'soap', 'towel', 'zip'][i % 9]], P.x + Math.sin(a) * r, P.z + Math.cos(a) * r, { instant: 1 }); } tick(10); Math.random = R;
+  const gl = Gfx.r.getContext(), px = new Uint8Array(4), one = () => { Gfx.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; one(); one(); const T = []; for (let i = 0; i < 8; i++) { const a = performance.now(); one(); T.push(performance.now() - a); } T.sort((a, b) => a - b); return `${T[2].toFixed(0)}ms/${Gfx.calls}c/${Math.round(Gfx.tris / 1000)}k`;
+}, [t, lv])); console.log(`level ${lv}:`, tiers.split(',').map((t, i) => `tier ${t} ${row[i]}`).join('   ')); }
+console.log(errs.filter(e => !/ReadPixels/.test(e)).join('\n').slice(0, 600)); await browser.close();

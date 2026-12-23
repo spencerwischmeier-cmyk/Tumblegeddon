@@ -168,6 +168,17 @@ const Upgrades = {
     }
     return o;
   },
+  /** What a card changes, as [label, now, after]. */
+  diff(o) {
+    const pc = v => round(v * 100) + '%';
+    if (o.k === 'wup') {
+      const w = Arms.list.find(a => a.id === o.id), a = { ...w, m: { ...w.m } }, N = { duck: 'Ducks', needle: 'Needles', zap: 'Bolts', gift: 'Gifts', balls: 'Balls', hanger: 'Hangers', steam: 'Blasts', roller: 'Rollers' }[o.id]; for (const [x, v] of o.ch) a.m[x] += v; const f = (x, q) => Arms.num(q, x);
+      return o.ch.map(([x]) => x === 'dmg' ? ['Damage', round(f('dmg', w) * S.dmg), round(f('dmg', a) * S.dmg)] : x === 'n' ? [N, f('n', w), f('n', a)] : x === 'rate' ? (o.id === 'balls' ? ['Spin speed', pc(w.m.rate * S.haste), pc(a.m.rate * S.haste)] : ['Fires every', f('cd', w).toFixed(2) + ' s', f('cd', a).toFixed(2) + ' s']) : x === 'area' ? [o.id === 'hanger' ? 'Range' : 'Size', pc(f('area', w)), pc(f('area', a))] : [{ bounce: 'Bounces', pierce: 'Pierces', 'chain link': 'Chain links', seconds: 'Rolls for' }[WEAPONS[o.id].xn], ...[w, a].map(q => o.id === 'roller' ? f('x', q).toFixed(1) + ' s' : f('x', q))]);
+    }
+    if (o.k === 'wnew') return [];
+    const T1 = { ...S }; PASSIVES[o.id].ap(T1, o.v); const r = { starch: [['Damage', 'dmg']], spin: [['Attack speed', 'haste']], pair: [['Extra projectiles', 'count', v => '+' + v]], stretch: [['Attack size', 'size']], crease: [['Critical chance', 'crit'], ['Critical damage', 'critD']], penny: [['Luck', 'luck', round]], soles: [['Move speed', 'move'], ['Slide speed', 'slide']], lint: [['Pickup range', 'magnet'], ['XP gained', 'xp']] }[o.id];
+    return r.map(([n, k, f = pc]) => [n, f(S[k]), f(T1[k])]);
+  },
   take(o) {
     if (o.k === 'wnew') Arms.list.push(makeWeapon(o.id));
     else if (o.k === 'wup') { const w = Arms.list.find(a => a.id === o.id); w.lv++; for (const [x, v] of o.ch) w.m[x] += v; }

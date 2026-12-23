@@ -5,7 +5,8 @@ const files = JSON.parse(fs.readFileSync('src/order.json', 'utf8'));
 const js = files.map(f => fs.readFileSync(`src/${f}.js`,'utf8')).join('\n') + `\n/* ten seconds of black silence, used only to keep the screen on */\nconst KEEP_MP4 = '${fs.readFileSync('src/keep.mp4').toString('base64')}';\nconst KEEP_WEBM = '${fs.readFileSync('src/keep.webm').toString('base64')}';`;
 fs.mkdirSync('build', { recursive: true }); if (!fs.existsSync('build/three.min.js')) execFileSync('npx', ['esbuild', 'src/three-entry.js', '--bundle', '--minify', '--format=iife', '--global-name=THREE', '--outfile=build/three.min.js'], { stdio: 'inherit' });
 const three = fs.readFileSync('build/three.min.js','utf8');
-const css = fs.readFileSync('src/style.css','utf8');
+// Every length in the stylesheet is multiplied by --p, the size of one design pixel, which the game sets to suit the screen.
+const css = fs.readFileSync('src/style.css','utf8').replace(/(@media\([^)]*\)|env\([^)]*\)|--p:1px|--wide:[^;]*;)|(-?)(\d*\.?\d+)px/g, (m, keep, neg, n) => keep || +n === 0 ? m : `calc(var(--p)*${neg}${n})`);
 let html = fs.readFileSync('src/index.html','utf8');
 const put = (tag, body) => { if (!html.includes(tag)) throw new Error('missing ' + tag); html = html.split(tag).join('\u0000').replace('\u0000', () => body).split('\u0000').join(''); };
 const b64 = f => fs.readFileSync(f).toString('base64');

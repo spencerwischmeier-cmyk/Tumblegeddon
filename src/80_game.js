@@ -32,9 +32,9 @@ const Game = {
     Save.load(); UI.init(); await step(.08, 'Sorting the socks');
     try { await Promise.race([Promise.all([document.fonts.load('40px "Titan One"', 'A1'), document.fonts.load('600 20px Fredoka', 'A1')]), new Promise(r => setTimeout(r, 1500))]); } catch (_) { /* fall back to system fonts */ }
     Gfx.init(); Quality.choose(); Sky.init(); Hero.init(); Input.init(); Pad.init(); Resume.init(); App.init(); await step(.24, 'Fluffing the bunnies');
-    Fx.init(); Combat.init(); E.init(); await step(.42, 'Winding up the spools'); Boss.init(); Bullets.init(); Shots.init(); Drops.init(); World.init(); Nature.init(); await step(.6, 'Ironing the hills');
-    this.scene(Save.data.level && (Save.data.level === 0 || Save.data.beat[Save.data.level - 1]) ? Save.data.level : 0); await step(.8, 'Taking portraits'); Icons.make(); this.showHero(Save.data.hero); await step(.92, 'Checking the pockets');
-    this.warm(); this.menuCam(.016); Quality.probe(); await step(1, 'Ready'); this.state = 'menu'; Clock.last = performance.now(); UI.menu(); App.keep();
+    Fx.init(); Combat.init(); E.init(); await step(.42, 'Winding up the spools'); Boss.init(); Bullets.init(); Shots.init(); Drops.init(); World.init(); Nature.init(); await step(.55, 'Threading the needles'); T.mat = T.mat || terrainMat(); await Gfx.compileAll(); await step(.68, 'Ironing the hills');
+    this.scene(Save.data.level && (Save.data.level === 0 || Save.data.beat[Save.data.level - 1]) ? Save.data.level : 0); await step(.8, 'Taking portraits'); this.showHero(Save.data.hero); await step(.92, 'Checking the pockets');
+    this.warm(); this.menuCam(.016); Quality.probe(); await step(1, 'Ready'); this.state = 'menu'; Clock.last = performance.now(); Icons.start(); UI.menu(); App.keep();
   },
   /** Draw one of everything off to the side, so nothing stutters the first time it appears. */
   warm() { const vis = []; Gfx.aim(); for (const p of Gfx.pools) { vis.push([p, p.mesh.visible, p.g.instanceCount]); p.a.fill(0, 0, 12); p.g.instanceCount = 1; p.mesh.visible = true; p.b.needsUpdate = true; } for (const k in Boss.meshes) Boss.meshes[k].visible = true; Gfx.render(); for (const [p, v, n] of vis) { p.mesh.visible = v; p.g.instanceCount = n; } for (const k in Boss.meshes) Boss.meshes[k].visible = false; World.tick = 0; },
@@ -97,7 +97,7 @@ const Game = {
   },
   tips() { const seen = Save.data.tips; if (Save.data.runs > 2) return; for (const [t, id, f] of TIPS) if (!seen[id] && Run.t > t && Run.t < t + 60) { if (UI.hintT > 0) return; seen[id] = 1; UI.hint(f()); return; } },
   menuCam(dt) {
-    const port = Gfx.h > Gfx.w, set = UI.cur === 'setup', c = Gfx.cam, W = Gfx.w, H = Gfx.h; this.menuYaw += dt * .1; const a = sin(this.menuYaw) * .42 + .25, d = port ? (set ? 5.6 : 6.4) : 5.2; const y = P.y + 1.05; P.yaw = 0; Hero.wave = Hero.wave;
+    const port = Gfx.h > Gfx.w, set = UI.cur === 'setup', c = Gfx.cam, W = Gfx.w, H = Gfx.h; this.menuYaw += dt * .1; const a = sin(this.menuYaw) * .42 + .25, d = port ? (set ? 6.7 : 6.4) : 5.2; const y = P.y + 1.05; P.yaw = 0; Hero.wave = Hero.wave;
     const x = P.x + sin(a) * d, z = P.z + cos(a) * d; c.position.set(x, max(P.y + 1.7, T.height(x, z) + .6), z); c.lookAt(P.x, y, P.z); if (port) c.setViewOffset(W, H, 0, set ? H * .17 : H * .02, W, H); else c.setViewOffset(W, H, W * (set ? .24 : .25), set ? 0 : H * -.17, W, H); if (c.fov !== 40) { c.fov = 40; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   },
   frame(now) {

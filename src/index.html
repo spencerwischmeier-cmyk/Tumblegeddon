@@ -21,16 +21,18 @@
   <div id="hud" class="hide">
     <div id="xpbar"><i></i></div>
     <div id="hleft">
-      <div id="hp"><i></i><b></b></div>
-      <div id="stats"><span id="lv">Lv 1</span><span id="coins"></span><span id="kills"></span></div>
-      <div id="slots"></div>
+      <div id="me"><span id="face"><i class="ico"></i></span>
+        <div class="vit"><div id="hp"><u></u><i></i><s><em></em></s><b></b></div><div id="stats"><span id="lv">Level 1</span><span id="coins"><i class="ico"></i><b>0</b></span><span id="kills"><i class="ico"></i><b>0</b></span></div></div></div>
+      <div id="slots"></div><div id="bag"></div>
     </div>
-    <div id="hmid"><div id="clock">10:00</div><div id="boss" class="hide"><b></b><div><i></i></div></div></div>
-    <div id="hright"><button id="btnPause" class="b" aria-label="Pause"><s></s><s></s></button><div id="map"><canvas id="mini" width="184" height="184"></canvas></div><div id="fps"></div></div>
+    <div id="hmid"><div id="clock">10:00</div><div id="cyc"><p><i></i></p><s></s><s></s><s></s></div>
+      <div id="boss" class="hide"><span><i class="ico"></i></span><div><b></b><p><u></u><i></i></p></div></div></div>
+    <div id="hright"><div id="map"><canvas id="mini" width="184" height="184"></canvas></div><button id="btnPause" class="b" aria-label="Pause"><s></s><s></s></button><div id="fps"></div></div>
+    <div id="spd"><p><i></i></p><b></b></div>
     <div id="banner"><b></b><span></span></div>
     <div id="hint"></div>
-    <button class="act" id="btnSlide" aria-label="Slide" tabindex="-1"><span>Slide<small>Shift</small></span></button>
-    <button class="act" id="btnJump" aria-label="Jump" tabindex="-1"><span>Jump<small>Space</small></span></button>
+    <button class="act" id="btnSlide" aria-label="Slide" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M3 5l12 9.5 6 1.5M9 20h12M15 10.5V17"/></svg><span>Slide</span><kbd>Shift</kbd></button>
+    <button class="act" id="btnJump" aria-label="Jump" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M5 13l7-8 7 8M12 6v11M6 21h12"/></svg><span>Jump</span><kbd>Space</kbd></button>
   </div>
   <div id="joyBase"><div id="joyKnob"></div></div>
 

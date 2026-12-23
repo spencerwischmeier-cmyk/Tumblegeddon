@@ -4,7 +4,8 @@
 const _m1 = new THREE.Matrix4(), _q1 = new THREE.Quaternion(), _e1 = new THREE.Euler(), _s1 = V3(), _p1 = V3();
 
 /** options: c colour (hex or fn(center,normal,faceIndex)), p position, r rotation (radians), s scale,
-    m material code (0 cloth, to .5 shiny, above .5 glowing), sm smooth normals, a [anim type,y,z,phase], b bone, t spine */
+    m material code (a MAT, or to .5 shiny, above .5 glowing), sm smooth normals (true, or 0..1 to soften the facets), a [anim type,y,z,phase], b bone, t spine */
+const MAT = { cloth: 0, wood: 1 / 255, plank: 2 / 255, fluff: 3 / 255, plain: 4 / 255, terry: 5 / 255 };
 class MB {
   constructor() { this.P = []; this.N = []; this.C = []; this.X = []; this.M = new THREE.Matrix4(); this.st = []; this.d = {}; }
   push(p = [0, 0, 0], r = [0, 0, 0], s = 1) {
@@ -28,6 +29,7 @@ class MB {
       const nm = M.clone().invert().transpose().elements;
       WN = norms.map(v => { const x = nm[0] * v[0] + nm[4] * v[1] + nm[8] * v[2], y = nm[1] * v[0] + nm[5] * v[1] + nm[9] * v[2], z = nm[2] * v[0] + nm[6] * v[1] + nm[10] * v[2], l = hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
     }
+    const sm = o.sm === true ? 1 : +o.sm || 0;
     faces.forEach((f, fi) => {
       if (det < 0) f = [...f].reverse();
       const A = W[f[0]], B = W[f[1]], C = W[f[2]];
@@ -41,7 +43,7 @@ class MB {
       const near = (i, j) => abs(W[i][0] - W[j][0]) + abs(W[i][1] - W[j][1]) + abs(W[i][2] - W[j][2]) < 1e-5;
       for (let k = 1; k < f.length - 1; k++) { if (near(f[0], f[k]) || near(f[k], f[k + 1]) || near(f[0], f[k + 1])) continue; for (const i of [f[0], f[k], f[k + 1]]) {
         this.P.push(W[i][0], W[i][1], W[i][2]);
-        if (WN) this.N.push(WN[i][0], WN[i][1], WN[i][2]); else this.N.push(nx, ny, nz);
+        if (WN) { const w = WN[i], X = lerp(nx, w[0], sm), Y = lerp(ny, w[1], sm), Z = lerp(nz, w[2], sm), q = 1 / (hypot(X, Y, Z) || 1); this.N.push(X * q, Y * q, Z * q); } else this.N.push(nx, ny, nz);
         this.C.push(col >> 16 & 255, col >> 8 & 255, col & 255, round(mc * 255));
         if (o.a) this.X.push(o.a[0], o.a[1], o.a[2], o.a[3]);
         else this.X.push(0, o.b, typeof t === 'function' ? t(verts[i], i) : t, 0);

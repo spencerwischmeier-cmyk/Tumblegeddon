@@ -3,7 +3,9 @@
    --------------------------------------------------------------- */
 /** A set of still objects drawn from one pool; only those near the hero are submitted. */
 class Scatter {
-  constructor(name, cap, o = {}) { this.pool = new Pool(PropGeo[name](), cap, objMat({ fade: 1 }), { order: o.order ?? 3, lod: PropFar[name] ? 1 : o.lod, lodGeo: PropFar[name] && PropFar[name](), farAt: o.farAt || 36, cast: o.cast }); this.far = o.far || 105; this.items = []; }
+  constructor(name, cap, o = {}) { this.pool = new Pool(PropGeo[name](), cap, objMat({ fade: 1 }), { order: o.order ?? 3, lod: PropFar[name] ? 1 : o.lod, lodGeo: PropFar[name] && PropFar[name](), farAt: o.farAt || 36, cast: o.cast }); this.far = o.far || 105; this.items = []; for (const m of [this.pool.mesh, this.pool.fmesh]) if (m) m.userData.still = true; }
+  /** Every copy at once, ignoring distance: used while baking the map's shadows. */
+  fillAll() { const p = this.pool, a = p.a; let n = 0; for (const q of this.items) { if (n >= p.cap) break; const i = n++ * 12; a[i] = q[0]; a[i + 1] = q[1]; a[i + 2] = q[2]; a[i + 3] = q[3]; a[i + 4] = q[4]; a[i + 5] = q[5]; a[i + 6] = q[6]; a[i + 7] = q[7]; a[i + 8] = q[8]; a[i + 9] = a[i + 10] = 0; a[i + 11] = q[9]; } p.n = n; p.fn = 0; p.end(); }
   clear() { this.items.length = 0; }
   add(x, y, z, yaw, sx, sy = sx, sz = sx, pitch = 0, tint = 0xffffff) { this.items.push([x, y, z, yaw, sx, sy, sz, pitch, tint, rnd(TAU)]); }
   refresh(px, pz, t) {
@@ -85,21 +87,21 @@ const World = {
         if (d < 1.95 && dy > -1.8 && dy < 2.6 && Game.state === 'play') { if (can) { if (!c.free) { Run.coins -= cost; Run.chests++; } c.st = 1; c.t = 0; Sfx.play('chest', .9); vibe(25); } else if (!(c.sh > 0)) { c.sh = 1.4; Fx.label('NEED ' + (cost - floor(Run.coins)) + '¢ MORE', c.x, c.y + 3, c.z, 0xffb0b0, .5); Sfx.play('nope', .5); } }
         if (c.sh > 0) c.sh -= dt;
       } else { c.t += dt; if (c.st === 1) { c.open = easeOutBack(clamp01((c.t - .18) / .3)); if (c.t > .42) { c.st = 2; Fx.burst(c.x, c.y + 1.2, c.z, [0xffe14d, 0xffffff, 0xff5c9e, 0x5ff0c8], 16, 6, .9, 10); Game.openChest(c); } } }
-      const wob = c.st === 1 ? sin(c.t * 60) * .05 : 0, s = c.st === 2 ? clamp01((2.5 - c.t) * 3) : 1; if (d < 130) this.pChest.put(c.x, c.y, c.z, c.yaw + wob, s * (1 + (c.st === 1 ? sin(c.t * 14) * .08 : 0)), 0xffffff, 0, c.open, 0);
+      const wob = c.st === 1 ? sin(c.t * 60) * .05 : 0, s = c.st === 2 ? clamp01((2.5 - c.t) * 3) : 1; if (d < 130 && (d < 24 || Gfx.inView(c.x, c.y, c.z, 2))) this.pChest.put(c.x, c.y, c.z, c.yaw + wob, s * (1 + (c.st === 1 ? sin(c.t * 14) * .08 : 0)), 0xffffff, 0, c.open, 0);
     }
     this.pChest.end();
     /* shrines */
     this.pShrine.begin(); this.pSigil.begin();
     for (const s of this.shrines) {
       const d = hypot(px - s.x, pz - s.z); if (d > 135) continue; if (d < 48) s.seen = true; if (d > 5) s.away = true;
-      this.pShrine.put(s.x, s.y, s.z, s.yaw, 1, s.used ? 0x8d86a3 : 0xffffff); if (!s.used) { this.pSigil.put(s.x, s.y + 2.5, s.z, 0, 1, s.tint || 0xe9b8ff, 0, 0, t); Fx.mark(3, s.x, s.z, 2.7, 0xb06bff, .9, 0, s.y); }
+      if (d > 24 && !Gfx.inView(s.x, s.y, s.z, 3)) continue; this.pShrine.put(s.x, s.y, s.z, s.yaw, 1, s.used ? 0x8d86a3 : 0xffffff); if (!s.used) { this.pSigil.put(s.x, s.y + 2.5, s.z, 0, 1, s.tint || 0xe9b8ff, 0, 0, t); Fx.mark(3, s.x, s.z, 2.7, 0xb06bff, .9, 0, s.y); }
       if (!s.used && s.away && d < 2.1 && abs(P.y - s.y) < 2.6 && Game.state === 'play') { s.away = false; Game.openShrine(s); }
     }
     this.pShrine.end(); this.pSigil.end();
     /* springs */
     this.pSpring.begin();
     for (const s of this.springs) {
-      s.sq *= 1 - min(1, 7 * dt); const d = hypot(px - s.x, pz - s.z); if (d > 120) continue; const w = sin(t * 24) * s.sq * .3; this.pSpring.putS(s.x, s.y, s.z, s.x, 1, 1 - s.sq * .5 + w, 1);
+      s.sq *= 1 - min(1, 7 * dt); const d = hypot(px - s.x, pz - s.z); if (d > 120 || (d > 24 && !Gfx.inView(s.x, s.y, s.z, 2))) continue; const w = sin(t * 24) * s.sq * .3; this.pSpring.putS(s.x, s.y, s.z, s.x, 1, 1 - s.sq * .5 + w, 1);
       if (d < 1.35 && P.y < s.y + 1.25 && P.y > s.y - .3 && P.vy < 9 && P.springT <= 0) { P.springT = .3; P.y = max(P.y, s.y + 1); P.vy = 21.5; P.ground = false; P.jumpCut = false; P.airJ = 0; P.slide = false; s.sq = 1; Hero.squash(8); Hero.tumble = 1; Hero.jawT = 1.2; Sfx.play('boing', 1, .8); vibe(20); Fx.waves.push({ x: s.x, z: s.z, r0: .8, r: 3.2, t: .35, T: .35, hex: 0xffffff, y: s.y + 1 }); }
     }
     this.pSpring.end();
@@ -107,7 +109,7 @@ const World = {
     const g = this.gate; this.pPortal.begin(); this.swirl.begin();
     if (g) {
       const d = hypot(px - g.x, pz - g.z); g.on = damp(g.on, g.used ? 0 : 1, 2, dt);
-      if (d < 170) { this.pPortal.put(g.x, g.y, g.z, g.yaw, 1); this.swirl.raw(g.x, g.y + 2.95, g.z, 1.96, 0, 0, 0, g.yaw, g.on, 0, 0, 0); if (!g.used) { Fx.mark(3, g.x, g.z, 5.4, 0x5ff0ff, 1, 0, g.y); if (d < 90 && chance(.35)) Fx.puff(g.x + rnd(-1.6, 1.6), g.y + rnd(1.2, 4.6), g.z + rnd(-1.6, 1.6), 0, rnd(1, 3), 0, pick([0x7fe9ff, 0xc88bff]), .18, .05, .8, .9, 2, .8); } }
+      if (d < 170 && (d < 40 || Gfx.inView(g.x, g.y + 3, g.z, 6))) { this.pPortal.put(g.x, g.y, g.z, g.yaw, 1); this.swirl.raw(g.x, g.y + 2.95, g.z, 1.96, 0, 0, 0, g.yaw, g.on, 0, 0, 0); if (!g.used) { Fx.mark(3, g.x, g.z, 5.4, 0x5ff0ff, 1, 0, g.y); if (d < 90 && chance(.35)) Fx.puff(g.x + rnd(-1.6, 1.6), g.y + rnd(1.2, 4.6), g.z + rnd(-1.6, 1.6), 0, rnd(1, 3), 0, pick([0x7fe9ff, 0xc88bff]), .18, .05, .8, .9, 2, .8); } }
       if (!g.seen && d < 46) { g.seen = true; UI.banner('You found the dryer door!', 'Step up to it when you are ready for a fight'); Sfx.play('portal', .8); }
       if (!g.used && d < 2.6 && abs(P.y - g.y) < 3 && g.away !== false && Game.state === 'play') { g.away = false; Game.openGate(g); } if (d > 6) g.away = true;
     }

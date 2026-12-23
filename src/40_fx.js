@@ -31,13 +31,18 @@ const Fx = {
     /* soft puffs, rings and sparkles, always facing the camera */
     const p = this.PF; this.p = { i: 0, x: new Float32Array(p), y: new Float32Array(p), z: new Float32Array(p), vx: new Float32Array(p), vy: new Float32Array(p), vz: new Float32Array(p), t: new Float32Array(p), T: new Float32Array(p).fill(1), a: new Float32Array(p), b: new Float32Array(p), al: new Float32Array(p), r: new Float32Array(p), k: new Uint8Array(p), c: new Int32Array(p), add: new Float32Array(p), drag: new Float32Array(p) };
     this.puffs = new FxPool(...QUAD, p, `
-      varying vec2 v; varying vec4 vc; varying vec2 k;
-      void main(){ v=position.xy; vc=iB; k=iC.yz; float c=cos(iC.x),s=sin(iC.x); vec4 q=viewMatrix*vec4(iA.xyz,1.); float nr=smoothstep(1.6,7.,-q.z); vc.a*=nr; q.xy+=vec2(c*v.x-s*v.y,s*v.x+c*v.y)*iA.w*(.35+.65*nr); gl_Position=vc.a<.01?vec4(0.,0.,-9.,1.):projectionMatrix*q; }`, `
-      varying vec2 v; varying vec4 vc; varying vec2 k; ${GLSL_TONE} uniform float uDirect;
-      void main(){ float d=length(v), a;
-        if(k.x<.5) a=smoothstep(1.,.35,d); else if(k.x<1.5) a=smoothstep(1.,.88,d)*smoothstep(.62,.86,d);
-        else { vec2 q=abs(v); a=smoothstep(.55,0.,q.x*q.y*9.+max(q.x,q.y)*.55); }
-        a*=vc.a; if(a<.004) discard; vec3 c=vc.rgb*(1.+(k.x<.5?v.y*.16:0.)); if(uDirect>.5) c=tone(c);
+      varying vec2 v; varying vec4 vc; varying vec4 k; varying vec3 sl; uniform vec3 uSunDir;
+      void main(){ v=position.xy; vc=iB; k=vec4(iC.yz,iC.w,iC.x); float c=cos(iC.x),s=sin(iC.x); vec4 q=viewMatrix*vec4(iA.xyz,1.); float nr=smoothstep(1.6,7.,-q.z); vc.a*=nr; sl=mat3(viewMatrix)*uSunDir; sl.xy=vec2(c*sl.x+s*sl.y,c*sl.y-s*sl.x); q.xy+=vec2(c*v.x-s*v.y,s*v.x+c*v.y)*iA.w*(.35+.65*nr); q.z+=iC.y<.5?iA.w*.35:0.; gl_Position=vc.a<.01?vec4(0.,0.,-9.,1.):projectionMatrix*q; }`, `
+      varying vec2 v; varying vec4 vc; varying vec4 k; varying vec3 sl; ${GLSL_TONE} uniform float uDirect; uniform sampler2D uMat; uniform vec3 uSunCol,uSkyCol;
+      void main(){ float d=length(v), a; vec3 c=vc.rgb;
+        if(k.x<.5){                                                              // a ball of cotton wool: lumpy, lit from the sun's side, wearing away as it ages
+          float t=texture(uMat,v*.34+k.w*.37).b, r=d+(.62-t)*.75, z=sqrt(max(0.,1.-d*d)); a=smoothstep(1.,.70,r)*smoothstep(k.z*1.25-.35,k.z*1.25-.05,t*.8+(1.-d)*.35);
+          vec3 n=normalize(vec3(v*.9,z+.25)); float l=clamp(dot(n,sl)*.5+.5,0.,1.); vec3 lt=mix(uSkyCol*.8+.34,uSunCol*.62+uSkyCol*.45+.1,l*l)*(.7+.48*t); c*=mix(lt,vec3(1.),clamp(k.y*1.6,0.,1.));
+          if(k.y>.3) a=smoothstep(1.,.2,d); }
+        else if(k.x<1.5) a=smoothstep(1.,.88,d)*smoothstep(.62,.86,d);
+        else if(k.x<2.5){ vec2 q=abs(v); a=smoothstep(.55,0.,q.x*q.y*9.+max(q.x,q.y)*.55); }
+        else { float an=atan(v.y,v.x), sp=abs(fract(an*1.2732+.5)-.5)*2.; float e=mix(.42,1.,pow(sp,1.6)); a=smoothstep(e,e-.07,d); c=mix(vec3(1.7,1.65,1.4),c*1.25,smoothstep(e*.45,e*.8,d)); }   // comic impact star
+        a*=vc.a; if(a<.004) discard; if(uDirect>.5) c=tone(c);
         gl_FragColor=vec4(c*a,a*(1.-k.y)); }`, { order: 15 });
     /* world-space text */
     this.num = []; for (let i = 0; i < this.NU; i++) this.num.push({ on: false, v: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, t: 0, T: 1, s: 1, c: 0xffffff, txt: null, uid: -1, pop: 0 }); this.ni = 0;
@@ -67,7 +72,7 @@ const Fx = {
         if(k.x<1.5){ float rim=smoothstep(.88,.93,r)*smoothstep(1.,.98,r), fill=smoothstep(k.y+.02,k.y-.02,r); a=rim*.95+fill*.42+.16; a*=step(r,1.); }                       // 1 warning circle
         else if(k.x<2.5){ a=smoothstep(.62,.95,r)*smoothstep(1.,.965,r); ad=.55; c*=1.4; }                                                                                   // 2 shockwave
         else if(k.x<3.5){ float an=atan(v.y,v.x); float d=step(.35,fract(an*3.8197+uTime*.4)); a=smoothstep(.9,.93,r)*smoothstep(1.,.985,r)*d+smoothstep(1.,.2,r)*.12+smoothstep(k.y+.01,k.y-.01,r)*.3; } // 3 magic circle
-        else if(k.x<4.5){ a=smoothstep(1.,.35,r)*.55; }                                                                                                                      // 4 scorch
+        else if(k.x<4.5){ float an=atan(v.y,v.x)+k.y, w=.72+.12*sin(an*5.)+.08*sin(an*11.+1.7)+.05*sin(an*17.); a=smoothstep(w,w*.35,r)*.62; }                               // 4 scorch
         else { a=smoothstep(1.,.2,r); ad=.75; }                                                                                                                              // 5 glow
         a*=vc.a; if(a<.004) discard; if(uDirect>.5) c=tone(c); gl_FragColor=vec4(c*a,a*(1.-ad)); }`, { order: 10, poly: true });
     const SV = [], SI = []; for (let j = 0; j <= 16; j++) for (let i = 0; i <= 2; i++) SV.push(i - 1, 0, j / 8 - 1); for (let j = 0; j < 16; j++) for (let i = 0; i < 2; i++) { const a = j * 3 + i; SI.push(a, a + 3, a + 4, a, a + 4, a + 1); }
@@ -122,7 +127,7 @@ const Fx = {
     }
     for (let i = 0; i < this.PF; i++) if (p.t[i] > 0) {
       p.t[i] -= dt; const k = 1 - max(0, p.t[i] / p.T[i]), d = 1 - min(1, p.drag[i] * dt); p.vx[i] *= d; p.vy[i] *= d; p.vz[i] *= d; p.x[i] += p.vx[i] * dt; p.y[i] += p.vy[i] * dt; p.z[i] += p.vz[i] * dt;
-      const c = lc(p.c[i]), a = p.al[i] * (1 - k) * min(1, k * 12 + .3); this.puffs.raw(p.x[i], p.y[i], p.z[i], lerp(p.a[i], p.b[i], easeOutCubic(k)), c[0], c[1], c[2], a, p.r[i], p.k[i], p.add[i], 0);
+      const c = lc(p.c[i]), a = p.al[i] * (p.k[i] ? 1 - k : p.add[i] > .3 ? 1 - k : min(1, (1 - k) * 2.2)) * min(1, k * 12 + .3); this.puffs.raw(p.x[i], p.y[i], p.z[i], lerp(p.a[i], p.b[i], easeOutCubic(k)), c[0], c[1], c[2], a, p.r[i], p.k[i], p.add[i], k);
     }
     this.hot = max(0, this.hot - dt * 6); let act = 0; const calm = 1 - .38 * clamp01(((this.act | 0) - 18) / 30);      // when the screen fills up, plain hits shrink and crits stand out
     for (const n of this.num) if (n.on) {
@@ -133,20 +138,25 @@ const Fx = {
     for (let i = 0; i < this.BM; i++) if (b.t[i] > 0) { b.t[i] -= dt; const q = i * 10, d = b.d, c = lc(d[q + 8]), k = max(0, b.t[i] / b.T[i]); this.beams.raw(d[q], d[q + 1], d[q + 2], d[q + 3] * (.4 + .6 * k), d[q + 4], d[q + 5], d[q + 6], d[q + 7] * k, c[0], c[1], c[2], d[q + 9]); }
   },
   end() { this.shards.end(); this.puffs.end(); this.text.end(); this.beams.end(); this.decals.end(); this.lanes.end(); this.blobs.end(); },
-  clear() { this.s.t.fill(0); this.p.t.fill(0); this.b.t.fill(0); for (const n of this.num) n.on = false; },
+  clear() { this.s.t.fill(0); this.p.t.fill(0); this.b.t.fill(0); for (const n of this.num) n.on = false; this.scars.length = 0; },
 
   /* ---------- recipes ---------- */
   burst(x, y, z, hexes, n, spd, size = 1, up = 5) { n = ceil(n * Quality.fx); for (let i = 0; i < n; i++) { const a = rnd(TAU), v = rnd(.3, 1) * spd; this.shard(x, y, z, cos(a) * v, rnd(.4, 1) * up, sin(a) * v, pick(hexes), rnd(.5, 1.2) * size, rnd(.5, .95)); } },
   fluff(x, y, z, hex, n, r = .7) { n = ceil(n * Quality.fx); for (let i = 0; i < n; i++) { const a = rnd(TAU), v = rnd(1, 4); this.puff(x + cos(a) * r * .4, y + rnd(-.2, .4), z + sin(a) * r * .4, cos(a) * v, rnd(.6, 3), sin(a) * v, hex, r * .45, r * rnd(.8, 1.3), rnd(.3, .6), .75); } },
+  /** A quick comic star where something gets walloped. */
+  pow(x, y, z, r, hex, T = .13) { this.puff(x, y, z, 0, 0, 0, hex, r * .55, r, T, 1, 3, 0, 0); },
+  scars: [],
+  scar(x, z, r, hex = 0x2a1836, T = 7, y = -999) { if (Quality.fx < .5) return; const L = this.scars; for (const q of L) if (hypot(q.x - x, q.z - z) < r * .8) { q.t = max(q.t, T * .7); return; } if (L.length > 15) L.shift(); L.push({ x, z, r, hex, t: T, T, y, a: rnd(TAU) }); },
   boom(x, y, z, r, hex) {
     // Overlapping blasts share one budget of light, so a barrage stays readable instead of turning white.
-    const k = 1 / (1 + this.hot * .6); this.hot += min(1.4, r / 4);
-    this.puff(x, y + .3, z, 0, 0, 0, 0xfff3c4, r * .3, r * .9, .2, .9 * k, 0, .7, 0); this.puff(x, y + .3, z, 0, 0, 0, hex, r * .3, r * 1.25, .34, .85 * sqrt(k), 1, .4, 0);
-    const n = ceil(7 * Quality.fx * (.35 + .65 * k)); for (let i = 0; i < n; i++) { const a = rnd(TAU), v = r * rnd(1, 2.2); this.puff(x, y + .4, z, cos(a) * v, rnd(1, 4), sin(a) * v, i & 1 ? 0xffffff : hex, r * .2, r * .5, rnd(.35, .6), .3 + .4 * k); }
-    this.waves.push({ x, z, r0: r * .3, r, t: .3, T: .3, hex, y });
+    const k = 1 / (1 + this.hot * .6), low = y - T.height(x, z) < 2.4; this.hot += min(1.4, r / 4);
+    this.puff(x, y + .3, z, 0, 0, 0, 0xfff3c4, r * .35, r * .95, .2, .85 * k, 0, .7, 0); if (k > .4) this.pow(x, y + .5, z, r * .85, hex, .15); this.puff(x, y + .3, z, 0, 0, 0, hex, r * .3, r * 1.25, .34, .8 * sqrt(k), 1, .4, 0);
+    const n = ceil(8 * Quality.fx * (.35 + .65 * k)); for (let i = 0; i < n; i++) { const a = rnd(TAU), v = r * rnd(1.1, 2.6); this.puff(x + cos(a) * r * .2, y + .4, z + sin(a) * r * .2, cos(a) * v, rnd(1.2, 5), sin(a) * v, i % 3 ? 0xffffff : hex, r * .16, r * rnd(.3, .46), rnd(.34, .6), .42 + .34 * k); }
+    const m = floor(6 * Quality.fx * k); for (let i = 0; i < m; i++) { const a = rnd(TAU), u = rnd(.25, 1), q = r * rnd(1.1, 1.7); this.beam(x + cos(a) * r * .35, y + .4 + u * r * .25, z + sin(a) * r * .35, x + cos(a) * q, y + .4 + u * r * .9, z + sin(a) * q, i & 1 ? 0xfff1b0 : hex, .05 + r * .012, rnd(.12, .22), .9, .6); }
+    this.waves.push({ x, z, r0: r * .3, r, t: .3, T: .3, hex, y }); if (low && k > .25) this.scar(x, z, r * .62);
   },
   waves: [], hot: 0,
-  drawWaves(dt) { for (let i = this.waves.length - 1; i >= 0; i--) { const w = this.waves[i]; w.t -= dt; if (w.t <= 0) { this.waves.splice(i, 1); continue; } const k = 1 - w.t / w.T; this.mark(2, w.x, w.z, lerp(w.r0, w.r, easeOutCubic(k)), w.hex, 1 - k, 0, w.y > T.height(w.x, w.z) + 1 ? w.y : -999); } },
+  drawWaves(dt) { for (let i = this.scars.length - 1; i >= 0; i--) { const q = this.scars[i]; q.t -= dt; if (q.t <= 0) { this.scars.splice(i, 1); continue; } this.mark(4, q.x, q.z, q.r, q.hex, min(1, q.t / 2.5) * .8, q.a); } for (let i = this.waves.length - 1; i >= 0; i--) { const w = this.waves[i]; w.t -= dt; if (w.t <= 0) { this.waves.splice(i, 1); continue; } const k = 1 - w.t / w.T; this.mark(2, w.x, w.z, lerp(w.r0, w.r, easeOutCubic(k)), w.hex, 1 - k, 0, w.y > T.height(w.x, w.z) + 1 ? w.y : -999); } },
   dust(x, y, z, vx, vz, n = 1) { const c = T.level.id === 'quilt' ? 0xe9f7d8 : T.level.id === 'denim' ? 0xd9c6a8 : 0xf2f3ff; for (let i = 0; i < n; i++) this.puff(x + rnd(-.25, .25), y + .12, z + rnd(-.25, .25), vx * .12 + rnd(-1, 1), rnd(.5, 1.6), vz * .12 + rnd(-1, 1), c, .16, rnd(.45, .8), rnd(.3, .5), .55); },
   slideStart() { for (let i = 0; i < 7; i++) this.dust(P.x, P.y, P.z, P.vx, P.vz); Sfx.slide(); },
   jump(air) { if (air) { this.waves.push({ x: P.x, z: P.z, r0: .3, r: 1.8, t: .3, T: .3, hex: 0xffffff, y: P.y }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; this.puff(P.x, P.y + .2, P.z, cos(a) * 4, -1, sin(a) * 4, 0xffffff, .2, .5, .3, .7); } } else this.dust(P.x, P.y, P.z, 0, 0, 5); },

@@ -17,7 +17,7 @@ const Combat = {
     E.hp[i] -= dmg; if (E.fl[i] <= -1) E.fl[i] = 1; E.sq[i] = -.28; const m = 1 / (FOES[E.ty[i]].mass * (E.el[i] ? 3 : 1)); E.kx[i] = clamp(E.kx[i] + kx * m, -26, 26); E.kz[i] = clamp(E.kz[i] + kz * m, -26, 26);
     if (src !== -1) src.dealt += min(dmg, E.hp[i] + dmg); Run.dmg += dmg;
     Fx.number(dmg, E.x[i], E.y[i] + E.h[i] + .2, E.z[i], crit, E.uid[i]);
-    if (crit && chance(.5)) Fx.puff(E.x[i], E.y[i] + E.h[i] * .6, E.z[i], 0, 0, 0, 0xffe27a, .5, .95, .16, .95, 2, .4);
+    if (crit && chance(Fx.hot > 2 ? .15 : .5)) Fx.pow(E.x[i], E.y[i] + E.h[i] * .6, E.z[i], .75 + E.r[i] * .5, crit > 1 ? 0xff5c7a : 0xffc93c);
     Items.onHit(i, dmg); Sfx.hit(crit);
     if (E.hp[i] <= 0) { E.kill(i, E.kx[i] + kx, E.kz[i] + kz, src); return true; } return false;
   },
@@ -27,7 +27,7 @@ const Combat = {
     this.comboT = 1.1; this.combo++; const heavy = FOES[E.ty[i]].mass > 3 || E.el[i];
     const dead = this.hit(i, d, Run.slideSrc, (ux * .8 + sx / q * .6) * v * 1.1, (uz * .8 + sz / q * .6) * v * 1.1); if (!dead) { E.vy[i] = 6 + v * .15; E.air[i] = 1; }
     if (heavy && !dead) { P.vx *= .82; P.vz *= .82; }
-    Fx.puff(E.x[i], E.y[i] + .7, E.z[i], 0, 0, 0, 0xffffff, .5, 1.3, .18, .9, 2, .5); Cam.addShake(.09); Sfx.play('bowl', min(1, .5 + v * .02), 1 + min(.8, this.combo * .05));
+    Fx.pow(E.x[i], E.y[i] + .8, E.z[i], 1.2 + min(1.2, v * .04), pick([0xffe14d, 0xff9f43, 0x7fe9ff]), .17); Cam.addShake(.09); Sfx.play('bowl', min(1, .5 + v * .02), 1 + min(.8, this.combo * .05));
     if (this.combo === 5) this.shout('STRIKE!', 0xffe14d); else if (this.combo === 12) this.shout('DOUBLE STRIKE!', 0xff9f43); else if (this.combo === 25) this.shout('WRECKING BALL!', 0xff5c9e); else if (this.combo > 25 && this.combo % 25 === 0) this.shout(this.combo + ' PINS!', 0x5ff0c8);
   },
   stomp(i) { const d = 14 * S.slideDmg * (1 + Run.level * .07); P.vy = 11.5; P.jumpCut = false; P.airJ = 0; Hero.squash(4); this.hit(i, d, Run.slideSrc, 0, 0); E.sq[i] = -.6; Fx.waves.push({ x: E.x[i], z: E.z[i], r0: .4, r: 2, t: .25, T: .25, hex: 0xffffff, y: E.y[i] }); Sfx.play('boing', .7, rnd(.95, 1.2)); },

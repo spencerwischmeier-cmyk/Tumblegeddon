@@ -2,16 +2,16 @@
    QUALITY: four tiers, picked automatically and lowered when frames are late
    --------------------------------------------------------------- */
 const TIERS = [
-  { name: 'Low', maxDpr: 1, foes: 210, fx: .4, view: .62, detail: 0, sh: 0, shR: 30, soft: 0, post: 0, msaa: 0, tuft: 0 },
-  { name: 'Medium', maxDpr: 1.35, foes: 250, fx: .65, view: .8, detail: 1, sh: 1024, shR: 30, soft: 0, post: 1, msaa: 0, tuft: .45 },
-  { name: 'High', maxDpr: 1.75, foes: 300, fx: .9, view: 1, detail: 1, sh: 1536, shR: 36, soft: 1, post: 1, msaa: 4, tuft: .75 },
-  { name: 'Ultra', maxDpr: 2.25, foes: 340, fx: 1, view: 1.12, detail: 1, sh: 2048, shR: 42, soft: 1, post: 1, msaa: 4, tuft: 1 }
+  { name: 'Low', maxDpr: 1, foes: 210, fx: .4, view: .62, detail: 0, sh: 0, shR: 30, soft: 0, post: 0, msaa: 0, tuft: 0, far: 1024, px: 1.1 },
+  { name: 'Medium', maxDpr: 1.35, foes: 250, fx: .65, view: .8, detail: 1, sh: 1024, shR: 30, soft: 0, post: 1, msaa: 0, tuft: .45, far: 2048, px: 2.2 },
+  { name: 'High', maxDpr: 1.75, foes: 300, fx: .9, view: 1, detail: 2, sh: 1536, shR: 36, soft: 1, post: 1, msaa: 4, tuft: .75, far: 2048, px: 4.2 },
+  { name: 'Ultra', maxDpr: 2.25, foes: 340, fx: 1, view: 1.12, detail: 2, sh: 2048, shR: 42, soft: 1, post: 1, msaa: 4, tuft: 1, far: PC ? 4096 : 2048, px: 6.6, ss: 1.4 }
 ];
 Object.assign(Quality, {
   tier: 2, foes: 300, fx: 1, view: 1, blobs: true, acc: 0, n: 0, wait: 0, bad: 0, good: 0, fps: 60, ceil: 3, calm: 0, capped: false, check: 0, cpu: 2,
   choose() { const q = Save.data.set.quality; this.auto = q === 'auto'; this.apply(this.auto ? this.guess() : +q); },
   guess() { const m = navigator.deviceMemory || 4, c = navigator.hardwareConcurrency || 4; return m <= 2 || c <= 2 ? 1 : 2; },
-  apply(t) { this.tier = clamp(t, 0, 3); const q = TIERS[this.tier]; this.foes = q.foes; this.fx = q.fx; this.view = q.view; this.maxDpr = q.maxDpr; this.tuft = q.tuft; U.uDetail.value = q.detail; if (Gfx.r) { Gfx.post = !!q.post; Gfx.msaa = q.msaa; Gfx.setShadow(q.sh, q.shR, q.soft); Gfx.shEvery = this.tier > 2 ? 1 : 2; Gfx.resize(); Game.dirty = true; } },
+  apply(t) { this.tier = clamp(t, 0, 3); const q = TIERS[this.tier]; this.foes = q.foes; this.fx = q.fx; this.view = q.view; this.maxDpr = q.maxDpr; this.maxPx = q.px; this.ss = q.ss || 1; this.tuft = q.tuft; U.uDetail.value = q.detail; this.farSh = q.far; U.uFarP.value.z = this.tier > 0 ? 1 : 0; if (Gfx.r) { Gfx.post = !!q.post; Gfx.msaa = q.msaa; Gfx.setShadow(q.sh, q.shR, q.soft); Gfx.shEvery = this.tier > 2 ? 1 : 2; Gfx.resize(); Game.dirty = true; } },
   /** Draw a few frames as fast as the graphics chip can finish them, and pick a starting tier from that. */
   probe() {
     if (!this.auto || (TEST && !TEST.probe)) return; const gl = Gfx.r.getContext(), px = new Uint8Array(4), time = t => { this.apply(t); const one = () => { Gfx.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; one(); const a = performance.now(); one(); one(); one(); return (performance.now() - a) / 3; };

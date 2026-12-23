@@ -99,7 +99,7 @@ const Input = {
     this.mx = this.my = 0;
   },
   joyMove(e) {
-    const j = this.joy, R = 52;
+    const j = this.joy, R = 52 * UI.k * (Save.data.set.hud || 1);
     let dx = e.clientX - j.bx, dy = e.clientY - j.by, d = hypot(dx, dy);
     if (d > R * 1.35) {                       // the base follows a thumb that wanders off
       const k = (d - R * 1.35) / d; j.bx += dx * k; j.by += dy * k;

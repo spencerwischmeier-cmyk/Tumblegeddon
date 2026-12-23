@@ -6,7 +6,7 @@ const Save = {
   fresh: () => ({
     v: 1, rev: 0, tokens: 0, earned: 0, hero: 'tubbs', level: 0, heroes: ['tubbs'], weapons: ['duck', 'needle', 'zap', 'balls'],
     items: ['button', 'tea', 'change', 'pin', 'moth', 'insole', 'sauce', 'soft', 'shoes', 'suds', 'thimble', 'phoenix'], beat: [0, 0, 0], best: [null, null, null], runs: 0, kills: 0, wins: 0, tips: {}, pad: null,
-    set: { sfx: .8, music: .55, sens: 1, assist: 1.1, shake: 1, nums: true, vibe: true, invert: false, swap: false, quality: 'auto', fps: false, cap: true, awake: true }
+    set: { sfx: .8, music: .55, sens: 1, assist: 1.1, shake: 1, nums: true, vibe: true, invert: false, swap: false, quality: 'auto', fps: false, cap: true, awake: true, hud: 1, full: !PC && /Android/.test(navigator.userAgent) }
   }),
   merge(a) { const d = this.fresh(); if (!a || typeof a !== 'object') return d; for (const k in d) if (k === 'pad') d.pad = a.pad && Array.isArray(a.pad.x) ? a.pad : null; else if (a[k] !== undefined && typeof a[k] === typeof d[k]) d[k] = k === 'set' ? { ...d.set, ...a.set } : a[k]; for (const k of ['heroes', 'weapons', 'items']) d[k] = [...new Set([...this.fresh()[k], ...(Array.isArray(a[k]) ? a[k] : [])])]; return d; },
   load() { let raw = null; try { raw = JSON.parse(localStorage.getItem(this.KEY)); } catch (_) { /* storage blocked or empty */ } this.data = this.merge(raw); this.link(); },
