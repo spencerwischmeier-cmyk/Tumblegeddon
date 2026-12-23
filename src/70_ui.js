@@ -23,7 +23,7 @@ const UI = {
     const c = this.app.classList; c.toggle('land', this.wideHud = w > h); c.toggle('short', h < 480); const n = clamp(round(98 * u * k * (w > h && h >= 480 ? 1.26 : 1) * min(2.5, devicePixelRatio || 1)), 120, 420); if (this.e.mini.width !== n) this.e.mini.width = this.e.mini.height = n; if (this.cur === 'shop' && this.wide !== w) this.shop(); if (this.cur === 'level') this.oneLine(); this.stage(); this.wide = w;
   },
   show(id) {
-    for (const s of this.screens) $(s).classList.toggle('hide', s !== id); this.cur = id || 'play'; this.check = false; this.e.hud.classList.toggle('hide', !(Game.run && ['play', 'level', 'prize', 'deal', 'pause'].includes(this.cur)));
+    for (const s of this.screens) $(s).classList.toggle('hide', s !== id); this.cur = id || 'play'; this.check = false; const live = Game.run && ['play', 'level', 'prize', 'deal', 'pause'].includes(this.cur); this.e.hud.classList.toggle('hide', !live); if (!live) { this.e.low.classList.remove('on'); this.cache.low = false; }      // no red edges once the run is over
     this.app.classList.toggle('cover', !!id); Input.enabled = this.cur === 'play' && Game.state === 'play'; if (!Input.enabled) Input.reset(); this.at = performance.now(); Pad.held = true; Pad.lock = ['level', 'prize', 'deal'].includes(id) ? .6 : .12; if (id) this.focus(id); this.prompts(); this.stage();
   },
   /** The stretch of screen between the top and bottom parts of the menu. That is where the sock stands. */

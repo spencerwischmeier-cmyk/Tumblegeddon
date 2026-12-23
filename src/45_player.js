@@ -7,7 +7,7 @@ const P = {
   n: { x: 0, y: 1, z: 0 }, vyG: 0, rib: false, wet: false, inv: 0, size: 1, dist: 0, jumpCut: false, springT: 0,
 
   spawn(x, z, yaw = 0) {
-    this.x = x; this.z = z; this.y = T.ground(x, z, 999, 999); this.vx = this.vy = this.vz = 0; this.yaw = yaw; this.ground = true; this.slide = this.lock = false;
+    this.x = x; this.z = z; this.y = this.vyis = T.ground(x, z, 999, 999); this.vx = this.vy = this.vz = 0; this.yaw = yaw; this.ground = true; this.slide = this.lock = false;
     this.coyote = this.air = this.airJ = this.slideCd = this.slideT = this.inv = this.dist = 0; this.top = 0; this.vyG = 0; Hero.dead = 0; Hero.tumble = 0;
   },
   speed() { return hypot(this.vx, this.vz); },
