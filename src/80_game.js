@@ -48,7 +48,7 @@ const Game = {
     };
     if (TEST && TEST.manual) go(); else { $('loadmsg').textContent = pick(['Making a fresh pile', 'Losing the other sock', 'Adding too much soap', 'Checking the lint trap']); $('load').firstElementChild.style.transform = 'scaleX(.6)'; UI.show('boot'); this.state = 'boot'; requestAnimationFrame(() => setTimeout(go, 40)); }
   },
-  toMenu() { this.run = false; this.state = 'menu'; Run.over = true; this.scene(Save.data.level); this.showHero(Save.data.hero); Music.mood('menu'); Music.duck = 1; UI.menu(); },
+  toMenu() { this.run = false; this.state = 'menu'; Run.over = true; Snd.wind(0, 0, false); this.scene(Save.data.level); this.showHero(Save.data.hero); Music.mood('menu'); Music.duck = 1; UI.menu(); },
 
   pause() { if (this.state !== 'play') return; Resume.save(); this.state = 'pause'; Music.duck = .35; Snd.wind(0, 0, false); Sfx.play('zip', .8); UI.pause(); },
   resume() {
@@ -76,7 +76,7 @@ const Game = {
     if (!b || best) d.best[r.lv] = { t: floor(r.t), kills: r.kills, lv: r.level }; d.tokens += n; d.earned += n; d.runs++; d.kills += r.kills; return { n, best };
   },
   finish() {
-    const d = Save.data, L = LEVELS[Run.lv], { n, best } = this.record(Run), news = []; if (best) news.push('New best time on ' + L.name + '!'); Resume.drop(); Music.duck = 1; if (!Run.quit) Sfx.play(Run.boss ? 'win' : best ? 'prize' : 'over', 1); Music.mood('menu', Run.quit ? .3 : Run.boss || best ? 3.3 : 5.2);
+    const d = Save.data, L = LEVELS[Run.lv], { n, best } = this.record(Run), news = []; if (best) news.push('New best time on ' + L.name + '!'); Resume.drop(); Snd.wind(0, 0, false); Music.duck = 1; if (!Run.quit) Sfx.play(Run.boss ? 'win' : best ? 'prize' : 'over', 1); Music.mood('menu', Run.quit ? .3 : Run.boss || best ? 3.3 : 5.2);
     if (Run.boss && d.beat[Run.lv] === Run.boss && LEVELS[Run.lv + 1]) news.push(LEVELS[Run.lv + 1].name + ' is unlocked!'); const cheap = [...Object.entries(HEROES).filter(([k, h]) => !d.heroes.includes(k)).map(([, h]) => h.price), ...WID.filter(k => !d.weapons.includes(k)).map(k => WPRICE[k]), ...IID.filter(k => !d.items.includes(k)).map(k => ITEMS[k].price)]; if (cheap.some(p => p <= d.tokens)) news.push('You can afford something at the Laundromat.');
     Save.write(); this.state = 'over'; UI.results({ title: Run.quit ? 'You called it a day' : Run.t >= FINAL ? 'You outlasted the cycle!' : Run.boss ? 'Boss beaten, sock retired' : pick(['Lost in the wash', 'Hung out to dry', 'Shrunk to nothing', 'Put through the wringer']), tokens: n, news });
   },
@@ -90,7 +90,7 @@ const Game = {
       if (play) Resume.tick(); Grid.build(); E.update(dt); if (play) Director.update(dt); Combat.update(dt); if (play) Arms.update(dt); Boss.update(dt); Bullets.update(dt); Drops.update(dt); Items.update(dt); World.update(dt); E.draw();
       if (P.slide && P.ground && P.speed() > 6) { if (chance(.9 * Quality.fx)) Fx.dust(P.x, P.y, P.z, P.vx, P.vz); if (P.wet) Fx.puff(P.x + rnd(-.4, .4), P.y + .2, P.z + rnd(-.4, .4), P.vx * .2 + rnd(-2, 2), rnd(2, 5), P.vz * .2 + rnd(-2, 2), 0xe9fbff, .2, .7, .5, .8); }
       { const v = P.speed(), k = clamp01((v - 11) / 14), l = v || 1, rx = P.vz / l * .42, rz = -P.vx / l * .42; if (k > 0 && this.tr) for (const q of [-1, 1]) Fx.beam(this.tr[0] + this.tr[3] * q, this.tr[1], this.tr[2] + this.tr[4] * q, P.x + rx * q, P.y + .28, P.z + rz * q, P.rib ? T.level.ribB : q < 0 ? 0xffffff : HERO_LOOK[Hero.id].patch, .13 + .1 * k, .42, .75 * k, 0); this.tr = k > 0 ? [P.x, P.y + .28, P.z, rx, rz] : null; }
-      Fx.blob(P.x, P.z, .75, .42, P.ground && P.y > T.height(P.x, P.z) + .3 ? P.y : -999); this.tips(); Snd.wind(P.speed(), P.slide && P.ground, true, E.alive); Music.inten = 1 + min(3.6, Run.t / 130) + (E.alive > 150 ? .4 : 0);
+      Fx.blob(P.x, P.z, .75, .42, P.ground && P.y > T.height(P.x, P.z) + .3 ? P.y : -999); this.tips(); Snd.wind(P.speed(), P.slide && P.ground, play && this.state === 'play', E.alive); Music.inten = 1 + min(3.6, Run.t / 130) + (E.alive > 150 ? .4 : 0);
       if (play && Run.pending > 0) this.levelUp(); else if (this.state === 'dead') { this.deadT -= dt; if (this.deadT <= 0) this.finish(); } UI.hud(dt);
     } else { World.update(dt); Drops.update(0); E.draw(); Fx.blob(P.x, P.z, .75, .4); }
     if (this.frameN % 60 === 0) Music.plan(); Fx.update(dt); Fx.drawWaves(dt); Fx.end(); Combat.bars.end(); if (this.run) Cam.update(dt); else this.menuCam(dt); Hero.update(dt); Look.tick(); U.uFocus.value.set(P.x, P.y, P.z); Nature.update();
