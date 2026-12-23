@@ -86,10 +86,11 @@ float shadowTap(vec3 a, vec3 b){ vec2 r=uShP.x>.01?nearTap(a):vec2(1.,2.); if(r.
 float shadowAt(vec3 w, vec3 n){ vec2 r=uShP.x>.01?nearTap((uSunVP*vec4(w+n*uShP.w,1.)).xyz*.5+.5):vec2(1.,2.); if(r.y>.8) r.x=mix(r.x,uFarP.y>.5?farShade(w,n):1.,smoothstep(.8,1.,r.y)); return mix(1.,r.x,.88); }
 vec3 finish(vec3 c){ return uDirect>.5?tone(c):c; }
 /** Tilt a normal by a height map, whatever the surface's own layout. */
-vec3 bump(vec3 n, float h, float amt){
+vec3 tilt(vec3 n, vec2 d, float amt){
   vec3 px=dFdx(vW), py=dFdy(vW), r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1);
-  return normalize(abs(det)*n-sign(det)*amt*(dFdx(h)*r1+dFdy(h)*r2));
+  return normalize(abs(det)*n-sign(det)*amt*(d.x*r1+d.y*r2));
 }
+vec3 bump(vec3 n, float h, float amt){ return tilt(n,vec2(dFdx(h),dFdy(h)),amt); }
 /** code: 0 = cloth, up to .5 = increasingly shiny, above .5 = glowing. gnd: light coming up off the ground.
     soft: how far light wraps round. fuzz: how much the edges catch the sky. */
 vec3 lit(vec3 alb, vec3 n, vec3 w, float code, float sh, float ao, vec3 gnd, float soft, float fuzz){
@@ -151,11 +152,19 @@ void place(out vec3 w, out vec3 wn){
 
 const GLSL_CLOUD = `uniform vec4 uCloud; uniform sampler2D uNoise; float cloudAt(vec3 w){ return 1.-uCloud.x*smoothstep(.48,.72,textureLod(uNoise,w.xz*.0045+uTime*uCloud.yz,0.).r); }`;
 const GLSL_BOUNCE = `uniform sampler2D uGround; vec3 bounceAt(vec2 w, float lod){ vec4 g=textureLod(uGround,w/${(2 * GH).toFixed(1)}+.5,lod); return g.rgb*g.rgb*g.a; }`;
+/** One knitted stitch, in metres. */
+const COL = .0595, ROW = .0794;
 const VS_OBJ_MAIN = `
+#ifdef KNIT
+attribute vec3 aKnit; varying vec3 vK;
+#endif
 uniform float uTime; uniform vec3 uGndCol,uSunDir; ${GLSL_CLOUD}${GLSL_BOUNCE}${GLSL_FOG}
 varying vec3 vW,vN,vB; varying vec4 vO,vON,vC,vG;
 void main(){
   vec3 w,n; place(w,n); vW=w; vN=n;
+#ifdef KNIT
+  vK=aKnit;
+#endif
   vC=vec4(pow(aCol.rgb,vec3(2.2)),aCol.a);
 #ifdef BONES
   vO=vec4(position,uFlash);
@@ -170,6 +179,9 @@ const FS_OBJ = `
 varying vec3 vW,vN,vB; varying vec4 vO,vON,vC,vG;
 ${GLSL_LIGHT}
 uniform float uOpacity; uniform sampler2D uKnit,uMat;
+#ifdef KNIT
+varying vec3 vK; uniform vec2 uLook;
+#endif
 #ifdef FADE
 uniform vec3 uFocus;
 /** Things between the camera and the hero dissolve through a screen-door pattern. */
@@ -183,24 +195,38 @@ void main(){
 #ifdef FADE
   seeThrough();
 #endif
-  vec3 n=normalize(vN), alb=vC.rgb; float soft=.16, fuzz=.5, air=1.;
+  vec3 n=normalize(vN), alb=vC.rgb; float soft=.16, fuzz=.5, air=1., code=vC.a;
+#ifdef KNIT
+  float shine=0.;
+  if(vK.z>1.5){                        // an eyeball: pupil and glint are drawn on it, so they are always round
+    vec3 d=normalize(vON.xyz), g=normalize(vec3(uLook.x+vK.x,uLook.y+.04,1.)); float q=distance(d,g), w=fwidth(q)*.8+.004, pu=1.-smoothstep(.51-w,.51+w,q);
+    alb=mix(alb*mix(.78,1.,smoothstep(-.7,.1,d.y)),mix(vec3(.006,.005,.009),vec3(.05,.045,.075),smoothstep(.1,.5,q)*(.5-.5*d.y)),pu); code=mix(.3,.07,pu);
+    float a=distance(d,normalize(g+vec3(.2,.27,0.))), b=distance(d,normalize(g+vec3(-.2,-.25,0.))); shine=(1.-smoothstep(.15-w,.15+w,a))+.4*(1.-smoothstep(.065-w,.065+w,b));
+  }
+#endif
   if(vC.a<.022){                       // 0 cloth, 1 wood (grain up), 2 wood (grain across), 3 fluff, 4 plain, 5 towelling
     int id=int(vC.a*255.+.5); float h=.5, amt=0.;
     soft=id==3?.7:id==0||id==5?.3:.16; air=id==3?1.42:1.; fuzz=id==3?1.9:id==5?1.35:id==0?1.:.4;
     if(uDetail>.5&&id!=4){
       vec3 a=abs(vON.xyz); vec2 uv=a.y>max(a.x,a.z)?vO.xz:(a.x>a.z?vO.zy:vO.xy);
 #ifdef KNIT
-      h=texture(uKnit,uv*2.1).r; alb*=.6+.64*h; amt=.05;
+      vec2 st=vK.z>.5?vK.xy:uv/vec2(${COL},${ROW}); vec4 k=texture(uKnit,st/6.); h=k.b; alb*=.52+.72*h;
+      if(uDetail>1.5){ vec2 g=(k.rg-.5)*16.; float d=length(vW-cameraPosition); if(d<28.) n=tilt(n,vec2(dot(g,dFdx(st)),dot(g,dFdy(st))),.02*(1.-d/28.)); }
 #else
       if(id==2) uv=uv.yx;
       vec4 k=texture(uMat,uv*(id==3?.42:id==0||id==5?1.35:.75));
       if(id==0){ h=k.r; alb*=.76+.48*h; amt=.022; } else if(id==3){ h=k.b; alb*=.86+.2*h; amt=.16; } else if(id==5){ h=k.a; alb*=.74+.42*h; amt=.035; } else { h=k.g; alb*=.66+.5*h; amt=.016; }
 #endif
+#ifndef KNIT
       if(uDetail>1.5){ float d=length(vW-cameraPosition); if(d<28.) n=bump(n,h,amt*(1.-d/28.)); }
+#endif
     }
   }
   float sh=shadowAt(vW,n)*vON.w;
-  vec3 c=lit(alb,n,vW,vC.a,sh,air,vB,soft,fuzz);
+  vec3 c=lit(alb,n,vW,code,sh,air,vB,soft,fuzz);
+#ifdef KNIT
+  c=mix(c,vec3(1.35),min(shine,1.));
+#endif
   if(vO.w>.003){ float e=1.-max(dot(n,normalize(cameraPosition-vW)),0.); c=mix(c,vec3(.72)+.5*max(dot(n,uSunDir),0.)+.7*e*e+alb*.3,vO.w); }     // a hit flash that keeps some shape
 #ifdef BACKDROP
   c=mix(c,vG.rgb,clamp(.88-vW.y*.0021,.6,.96)); gl_FragColor=vec4(finish(c),1.);

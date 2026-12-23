@@ -4672,7 +4672,7 @@ const $ = id => document.getElementById(id);
    CORE: math helpers, seeded random, noise
    --------------------------------------------------------------- */
 const PI = Math.PI, TAU = PI * 2, DEG = PI / 180;
-const { sin, cos, abs, min, max, floor, ceil, sqrt, exp, pow, atan2, hypot, round, sign } = Math;
+const { sin, cos, abs, min, max, floor, ceil, sqrt, exp, pow, atan2, round, sign } = Math, hypot = (x, y = 0, z = 0) => sqrt(x * x + y * y + z * z);   // Math.hypot is many times slower
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -5159,10 +5159,11 @@ float shadowTap(vec3 a, vec3 b){ vec2 r=uShP.x>.01?nearTap(a):vec2(1.,2.); if(r.
 float shadowAt(vec3 w, vec3 n){ vec2 r=uShP.x>.01?nearTap((uSunVP*vec4(w+n*uShP.w,1.)).xyz*.5+.5):vec2(1.,2.); if(r.y>.8) r.x=mix(r.x,uFarP.y>.5?farShade(w,n):1.,smoothstep(.8,1.,r.y)); return mix(1.,r.x,.88); }
 vec3 finish(vec3 c){ return uDirect>.5?tone(c):c; }
 /** Tilt a normal by a height map, whatever the surface's own layout. */
-vec3 bump(vec3 n, float h, float amt){
+vec3 tilt(vec3 n, vec2 d, float amt){
   vec3 px=dFdx(vW), py=dFdy(vW), r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1);
-  return normalize(abs(det)*n-sign(det)*amt*(dFdx(h)*r1+dFdy(h)*r2));
+  return normalize(abs(det)*n-sign(det)*amt*(d.x*r1+d.y*r2));
 }
+vec3 bump(vec3 n, float h, float amt){ return tilt(n,vec2(dFdx(h),dFdy(h)),amt); }
 /** code: 0 = cloth, up to .5 = increasingly shiny, above .5 = glowing. gnd: light coming up off the ground.
     soft: how far light wraps round. fuzz: how much the edges catch the sky. */
 vec3 lit(vec3 alb, vec3 n, vec3 w, float code, float sh, float ao, vec3 gnd, float soft, float fuzz){
@@ -5224,11 +5225,19 @@ void place(out vec3 w, out vec3 wn){
 
 const GLSL_CLOUD = `uniform vec4 uCloud; uniform sampler2D uNoise; float cloudAt(vec3 w){ return 1.-uCloud.x*smoothstep(.48,.72,textureLod(uNoise,w.xz*.0045+uTime*uCloud.yz,0.).r); }`;
 const GLSL_BOUNCE = `uniform sampler2D uGround; vec3 bounceAt(vec2 w, float lod){ vec4 g=textureLod(uGround,w/${(2 * GH).toFixed(1)}+.5,lod); return g.rgb*g.rgb*g.a; }`;
+/** One knitted stitch, in metres. */
+const COL = .0595, ROW = .0794;
 const VS_OBJ_MAIN = `
+#ifdef KNIT
+attribute vec3 aKnit; varying vec3 vK;
+#endif
 uniform float uTime; uniform vec3 uGndCol,uSunDir; ${GLSL_CLOUD}${GLSL_BOUNCE}${GLSL_FOG}
 varying vec3 vW,vN,vB; varying vec4 vO,vON,vC,vG;
 void main(){
   vec3 w,n; place(w,n); vW=w; vN=n;
+#ifdef KNIT
+  vK=aKnit;
+#endif
   vC=vec4(pow(aCol.rgb,vec3(2.2)),aCol.a);
 #ifdef BONES
   vO=vec4(position,uFlash);
@@ -5243,6 +5252,9 @@ const FS_OBJ = `
 varying vec3 vW,vN,vB; varying vec4 vO,vON,vC,vG;
 ${GLSL_LIGHT}
 uniform float uOpacity; uniform sampler2D uKnit,uMat;
+#ifdef KNIT
+varying vec3 vK; uniform vec2 uLook;
+#endif
 #ifdef FADE
 uniform vec3 uFocus;
 /** Things between the camera and the hero dissolve through a screen-door pattern. */
@@ -5256,24 +5268,38 @@ void main(){
 #ifdef FADE
   seeThrough();
 #endif
-  vec3 n=normalize(vN), alb=vC.rgb; float soft=.16, fuzz=.5, air=1.;
+  vec3 n=normalize(vN), alb=vC.rgb; float soft=.16, fuzz=.5, air=1., code=vC.a;
+#ifdef KNIT
+  float shine=0.;
+  if(vK.z>1.5){                        // an eyeball: pupil and glint are drawn on it, so they are always round
+    vec3 d=normalize(vON.xyz), g=normalize(vec3(uLook.x+vK.x,uLook.y+.04,1.)); float q=distance(d,g), w=fwidth(q)*.8+.004, pu=1.-smoothstep(.51-w,.51+w,q);
+    alb=mix(alb*mix(.78,1.,smoothstep(-.7,.1,d.y)),mix(vec3(.006,.005,.009),vec3(.05,.045,.075),smoothstep(.1,.5,q)*(.5-.5*d.y)),pu); code=mix(.3,.07,pu);
+    float a=distance(d,normalize(g+vec3(.2,.27,0.))), b=distance(d,normalize(g+vec3(-.2,-.25,0.))); shine=(1.-smoothstep(.15-w,.15+w,a))+.4*(1.-smoothstep(.065-w,.065+w,b));
+  }
+#endif
   if(vC.a<.022){                       // 0 cloth, 1 wood (grain up), 2 wood (grain across), 3 fluff, 4 plain, 5 towelling
     int id=int(vC.a*255.+.5); float h=.5, amt=0.;
     soft=id==3?.7:id==0||id==5?.3:.16; air=id==3?1.42:1.; fuzz=id==3?1.9:id==5?1.35:id==0?1.:.4;
     if(uDetail>.5&&id!=4){
       vec3 a=abs(vON.xyz); vec2 uv=a.y>max(a.x,a.z)?vO.xz:(a.x>a.z?vO.zy:vO.xy);
 #ifdef KNIT
-      h=texture(uKnit,uv*2.1).r; alb*=.6+.64*h; amt=.05;
+      vec2 st=vK.z>.5?vK.xy:uv/vec2(${COL},${ROW}); vec4 k=texture(uKnit,st/6.); h=k.b; alb*=.52+.72*h;
+      if(uDetail>1.5){ vec2 g=(k.rg-.5)*16.; float d=length(vW-cameraPosition); if(d<28.) n=tilt(n,vec2(dot(g,dFdx(st)),dot(g,dFdy(st))),.02*(1.-d/28.)); }
 #else
       if(id==2) uv=uv.yx;
       vec4 k=texture(uMat,uv*(id==3?.42:id==0||id==5?1.35:.75));
       if(id==0){ h=k.r; alb*=.76+.48*h; amt=.022; } else if(id==3){ h=k.b; alb*=.86+.2*h; amt=.16; } else if(id==5){ h=k.a; alb*=.74+.42*h; amt=.035; } else { h=k.g; alb*=.66+.5*h; amt=.016; }
 #endif
+#ifndef KNIT
       if(uDetail>1.5){ float d=length(vW-cameraPosition); if(d<28.) n=bump(n,h,amt*(1.-d/28.)); }
+#endif
     }
   }
   float sh=shadowAt(vW,n)*vON.w;
-  vec3 c=lit(alb,n,vW,vC.a,sh,air,vB,soft,fuzz);
+  vec3 c=lit(alb,n,vW,code,sh,air,vB,soft,fuzz);
+#ifdef KNIT
+  c=mix(c,vec3(1.35),min(shine,1.));
+#endif
   if(vO.w>.003){ float e=1.-max(dot(n,normalize(cameraPosition-vW)),0.); c=mix(c,vec3(.72)+.5*max(dot(n,uSunDir),0.)+.7*e*e+alb*.3,vO.w); }     // a hit flash that keeps some shape
 #ifdef BACKDROP
   c=mix(c,vG.rgb,clamp(.88-vW.y*.0021,.6,.96)); gl_FragColor=vec4(finish(c),1.);
@@ -5296,7 +5322,7 @@ const _m1 = new THREE.Matrix4(), _q1 = new THREE.Quaternion(), _e1 = new THREE.E
     m material code (a MAT, or to .5 shiny, above .5 glowing), sm smooth normals (true, or 0..1 to soften the facets), a [anim type,y,z,phase], b bone, t spine */
 const MAT = { cloth: 0, wood: 1 / 255, plank: 2 / 255, fluff: 3 / 255, plain: 4 / 255, terry: 5 / 255 };
 class MB {
-  constructor() { this.P = []; this.N = []; this.C = []; this.X = []; this.M = new THREE.Matrix4(); this.st = []; this.d = {}; }
+  constructor() { this.P = []; this.N = []; this.C = []; this.X = []; this.K = null; this.M = new THREE.Matrix4(); this.st = []; this.d = {}; }
   push(p = [0, 0, 0], r = [0, 0, 0], s = 1) {
     this.st.push([this.M.clone(), this.d]);
     this.M.multiply(this.mat(p, r, s)); this.d = { ...this.d }; return this;
@@ -5318,9 +5344,10 @@ class MB {
       const nm = M.clone().invert().transpose().elements;
       WN = norms.map(v => { const x = nm[0] * v[0] + nm[4] * v[1] + nm[8] * v[2], y = nm[1] * v[0] + nm[5] * v[1] + nm[9] * v[2], z = nm[2] * v[0] + nm[6] * v[1] + nm[10] * v[2], l = hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
     }
-    const sm = o.sm === true ? 1 : +o.sm || 0;
+    const sm = o.sm === true ? 1 : +o.sm || 0, K = this.K, uv = K && o.uv, flat = [o.kx || 0, 0], kind = uv ? 1 : o.kind || 0;   // K: which way the knitting runs, for socks only
+    const near = (i, j) => abs(W[i][0] - W[j][0]) + abs(W[i][1] - W[j][1]) + abs(W[i][2] - W[j][2]) < 1e-5, { P, N, C: Col, X: An } = this, tf = typeof o.t === 'function' ? o.t : null, tri = [0, 0, 0];
     faces.forEach((f, fi) => {
-      if (det < 0) f = [...f].reverse();
+      const last = f.length - 1; if (det < 0) f = [...f].reverse();
       const A = W[f[0]], B = W[f[1]], C = W[f[2]];
       let nx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), ny = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), nz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
       if (f.length > 3 && nx * nx + ny * ny + nz * nz < 1e-14) { const D = W[f[3]]; nx = (C[1] - A[1]) * (D[2] - A[2]) - (C[2] - A[2]) * (D[1] - A[1]); ny = (C[2] - A[2]) * (D[0] - A[0]) - (C[0] - A[0]) * (D[2] - A[2]); nz = (C[0] - A[0]) * (D[1] - A[1]) - (C[1] - A[1]) * (D[0] - A[0]); }
@@ -5328,14 +5355,12 @@ class MB {
       nx /= l; ny /= l; nz /= l;
       let col = o.c;
       if (typeof col === 'function') { const c = [0, 0, 0]; for (const i of f) { c[0] += verts[i][0]; c[1] += verts[i][1]; c[2] += verts[i][2]; } col = col([c[0] / f.length, c[1] / f.length, c[2] / f.length], [nx, ny, nz], fi); }
-      const mc = typeof o.m === 'function' ? o.m(fi) : o.m, t = o.t;
-      const near = (i, j) => abs(W[i][0] - W[j][0]) + abs(W[i][1] - W[j][1]) + abs(W[i][2] - W[j][2]) < 1e-5;
-      for (let k = 1; k < f.length - 1; k++) { if (near(f[0], f[k]) || near(f[k], f[k + 1]) || near(f[0], f[k + 1])) continue; for (const i of [f[0], f[k], f[k + 1]]) {
-        this.P.push(W[i][0], W[i][1], W[i][2]);
-        if (WN) { const w = WN[i], X = lerp(nx, w[0], sm), Y = lerp(ny, w[1], sm), Z = lerp(nz, w[2], sm), q = 1 / (hypot(X, Y, Z) || 1); this.N.push(X * q, Y * q, Z * q); } else this.N.push(nx, ny, nz);
-        this.C.push(col >> 16 & 255, col >> 8 & 255, col & 255, round(mc * 255));
-        if (o.a) this.X.push(o.a[0], o.a[1], o.a[2], o.a[3]);
-        else this.X.push(0, o.b, typeof t === 'function' ? t(verts[i], i) : t, 0);
+      const mc = round((typeof o.m === 'function' ? o.m(fi) : o.m) * 255), cr = col >> 16 & 255, cg = col >> 8 & 255, cb = col & 255;
+      for (let k = 1; k < last; k++) { if (near(f[0], f[k]) || near(f[k], f[k + 1]) || near(f[0], f[k + 1])) continue; tri[1] = k; tri[2] = k + 1; for (let c = 0; c < 3; c++) { const q = tri[c], i = f[q], v = W[i];
+        if (K) { const u = uv ? uv(fi, det < 0 ? last - q : q) : flat; K.push(u[0], u[1], kind); } P.push(v[0], v[1], v[2]);
+        if (WN) { const w = WN[i], X = nx + (w[0] - nx) * sm, Y = ny + (w[1] - ny) * sm, Z = nz + (w[2] - nz) * sm, e = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); N.push(X * e, Y * e, Z * e); } else N.push(nx, ny, nz);
+        Col.push(cr, cg, cb, mc);
+        if (o.a) An.push(o.a[0], o.a[1], o.a[2], o.a[3]); else An.push(0, o.b, tf ? tf(verts[i], i) : o.t, 0);
       } }
     });
     return this;
@@ -5388,6 +5413,7 @@ class MB {
       const l = prof.length - 1;
       if (prof[l][0] > .001) { V.push([0, prof[l][1], 0]); Nn.push([0, 1, 0]); const c = V.length - 1; for (let i = 0; i < seg; i++) F.push([c, l * seg + (i + 1) % seg, l * seg + i]); }
     }
+    if (this.K && !o.uv) { const L = [0], R = prof.length - 1, n = max(4, round(TAU * max(...prof.map(p => p[0])) * (Array.isArray(o.s) ? o.s[0] : o.s || 1) / COL)); for (let j = 1; j <= R; j++) L.push(L[j - 1] + hypot(prof[j][0] - prof[j - 1][0], prof[j][1] - prof[j - 1][1]) / ROW); o = { ...o, uv: (fi, k) => { const j = fi / seg | 0, i = fi % seg; if (j >= R) return k ? [(i + (k === (prof[0][0] > .001 && j === R && !o.open ? 1 : 2) ? 0 : 1)) / seg * n, j === R && prof[0][0] > .001 ? 0 : L[R]] : [(i + .5) / seg * n, j === R && prof[0][0] > .001 ? -prof[0][0] / ROW : L[R] + prof[R][0] / ROW]; const a = j + (k === 1 || k === 2 ? 1 : 0); return [(prof[a][0] < .002 ? i + .5 : i + (k > 1 ? 1 : 0)) / seg * n, L[a]]; } }; }
     return this.add(V, F, o, Nn);
   }
   cyl(r0, r1, h, seg, o = {}) {
@@ -5405,6 +5431,7 @@ class MB {
       F = G;
     }
     const R = o.bump ? makeRng(o.seed || 7) : null, Nn = V.map(v => [...v]);
+    if (this.K && !o.uv && !o.kind && det > 1) { const S = Array.isArray(o.s) ? o.s : [o.s || 1, o.s || 1, o.s || 1], n = max(4, round(TAU * r * (S[0] + S[2]) / 2 / COL)), U = Nn, G = F, h = r * (S[1] + (S[0] + S[2]) / 2) / 2 / ROW; o = { ...o, uv: (fi, k) => { const f = G[fi], c = atan2(U[f[0]][2] + U[f[1]][2] + U[f[2]][2], U[f[0]][0] + U[f[1]][0] + U[f[2]][0]), v = U[f[k]]; return [(hypot(v[0], v[2]) < 1e-4 ? c : c + wrapAng(atan2(v[2], v[0]) - c)) / TAU * n, Math.asin(clamp(v[1], -1, 1)) * h]; } }; }
     V = V.map(v => { const k = r * (R ? 1 + (R() - .5) * o.bump : 1); return [v[0] * k, v[1] * k, v[2] * k]; });
     return this.add(V, F, o, Nn);
   }
@@ -5460,6 +5487,7 @@ class MB {
     g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(this.C), 4, true));
     if (kind === 'inst') g.setAttribute('aAnim', new THREE.BufferAttribute(new Float32Array(X), 4));
     else { const B = new Float32Array(n * 2); for (let i = 0; i < n; i++) { B[i * 2] = X[i * 4 + 1]; B[i * 2 + 1] = X[i * 4 + 2]; } g.setAttribute('aBone', new THREE.BufferAttribute(B, 2)); }
+    if (this.K) g.setAttribute('aKnit', new THREE.BufferAttribute(new Float32Array(this.K), 3));
     g.boundingSphere = new THREE.Sphere(V3(), 1e5);
     g.userData.tris = n / 3;
     return g;
@@ -5478,7 +5506,7 @@ function simplify(g, cell) {
 }
 
 /* ---------------------------------------------------------------
-   HEROES: four lost socks. Bones: 0 body 1/2 legs 3/4 arms 5 jaw 6 pupils 7 loose bits
+   HEROES: lost socks. Bones: 0 body 1/2 legs 3/4 arms 5 jaw 6 spare 7 loose bits 8 eyelids
    --------------------------------------------------------------- */
 const HB = { body: 0, legL: 1, legR: 2, armL: 3, armR: 4, jaw: 5, pupil: 6, bit: 7, lid: 8, N: 9 };
 const HERO_LOOK = {
@@ -5487,10 +5515,8 @@ const HERO_LOOK = {
     ring: (i, j) => i === 4 || i === 5 ? 0xe8343f : i === 7 || i === 8 ? 0x2f7be6 : (i < 3 && j & 1) ? 0xe9e0cb : 0xfbf6e8,
     extra(m) {
       m.push().set({ b: 0, t: 1 });
-      m.lathe([[.405, -.05], [.425, -.03], [.425, .05], [.405, .07]], 14, { c: 0xe8343f, p: [0, 1.79, .1], r: [.42, 0, 0], s: [1, 1, .98], open: true });     // sweatband
-      m.box(.2, .1, .03, { c: 0xffffff, p: [0, 1.985, -.29], r: [.42, 0, 0], bv: .02 });
+      wrapBand(m, 10.9, 11.75, .036, { c: 0x2f7be6 });                                                                                                          // sweatband
       m.pop();
-      m.push().set({ b: 7, t: .95 }); for (const s of [-1, 1]) m.box(.09, .3, .03, { c: 0xe8343f, p: [s * .07, 1.62, -.37], r: [-.25, 0, s * .28], tx: .7 }); m.pop();
     }
   },
   purl: {
@@ -5498,12 +5524,12 @@ const HERO_LOOK = {
     ring: (i, j) => { const k = (j + (i & 1)) % 4; return k === 0 ? 0x9f7fd8 : k === 2 ? 0xcdb6f5 : 0xb79be8; },
     extra(m) {
       m.push().set({ b: 7, t: 1 });
-      m.sph(.24, 1, { c: (c, n) => n[1] > .3 ? 0xf2eef4 : 0xd8d0de, p: [0, 2.16, -.2], s: [1, .86, 1], bump: .1 });                                          // hair bun
-      for (const s of [-1, 1]) { m.cyl(.018, .018, .86, 6, { c: 0xffd45e, p: [0, 2.2, -.2], r: [0, 0, s * .95], m: .35 }); m.sph(.055, 1, { c: s > 0 ? 0xff5d8f : 0x3cc9b0, p: [s * -.35, 2.45, -.2], m: .4 }); }
+      m.sph(.235, 2, { c: 0xefeaf2, p: [0, 2.1, -.25], s: [1, .88, 1], sm: true });                                                                              // hair bun
+      for (const s of [-1, 1]) { m.cyl(.018, .018, .86, 8, { c: 0xffd45e, p: [0, 2.14, -.25], r: [0, 0, s * .95], m: .35, sm: true }); m.sph(.055, 2, { c: s > 0 ? 0xff5d8f : 0x3cc9b0, p: [s * -.35, 2.39, -.25], m: .4, sm: true }); }
       m.pop();
       m.push().set({ b: 0, t: 1 });
-      m.lathe([[.42, -.02], [.44, .06], [.36, .14], [.2, .2], [0, .22]], 12, { c: (c, n, i) => i & 1 ? 0xe4dde9 : 0xf2eef4, p: [0, 1.79, -.09], r: [-.12, 0, 0] });  // hair
-      for (const s of [-1, 1]) m.tor(.2, .024, 14, 5, { c: 0xffc83d, p: [s * .205, 1.99, .47], r: [-.1, s * .12, 0], m: .42 });                                  // glasses
+      wrapBand(m, 10, 11.85, .075, { c: (i, j) => j & 1 ? 0xe2dae8 : 0xf4f0f6, win: q => sstep(-.24, -.02, sin(q)), fine: 1 });                                      // hair
+      for (const s of [-1, 1]) m.tor(.2, .024, 34, 8, { sm: true, c: 0xffc83d, p: [s * .205, 1.99, .47], r: [-.1, s * .12, 0], m: .42 });                                  // glasses
       m.box(.05, .03, .03, { c: 0xffc83d, p: [0, 2.0, .49], m: .42 });
       m.pop();
     }
@@ -5514,8 +5540,8 @@ const HERO_LOOK = {
     extra(m) {
       m.push().set({ b: 0, t: 1 });
       const cols = [0xff5a5f, 0xff9f1c, 0xffe14d, 0x5fd35f, 0x7a6bff];                                                                                        // five toes
-      for (let k = 0; k < 5; k++) { const a = (k - 2) * .165, big = k === 0 ? 1.35 : 1.05 - k * .06; m.sph(.092 * big, 1, { c: cols[k], p: [a, 1.77 - abs(k - 2) * .025, .83 - abs(k - 2) * .035], s: [.95, 1, 1.45] }); }
-      for (const s of [-1, 1]) m.tor(.205, .04, 14, 6, { c: 0x3a3550, p: [s * .205, 1.99, .43], r: [-.1, s * .12, 0], m: .3 });                                 // goggles
+      for (let k = 0; k < 5; k++) { const a = (k - 2) * .165, big = k === 0 ? 1.35 : 1.05 - k * .06; m.sph(.092 * big, 2, { sm: true, c: cols[k], p: [a, 1.77 - abs(k - 2) * .025, .83 - abs(k - 2) * .035], s: [.95, 1, 1.45] }); }
+      for (const s of [-1, 1]) m.tor(.205, .04, 34, 9, { sm: true, c: 0x3a3550, p: [s * .205, 1.99, .43], r: [-.1, s * .12, 0], m: .3 });                                 // goggles
       m.pop();
       m.push().set({ b: 7, t: 1 });
       const R = makeRng(4);                                                                                                                                    // mad hair
@@ -5530,65 +5556,85 @@ const HERO_LOOK = {
     extra(m) {
       m.push().set({ b: 0, t: 0 });
       const R = makeRng(9);
-      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; m.sph(.135, 0, { c: k & 1 ? 0xffffff : 0xf0f2f7, p: [cos(a) * .4, .5 + R() * .03, sin(a) * .4], bump: .25, seed: k }); }             // fluffy cuff
+      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; m.sph(.135, 1, { c: k & 1 ? 0xffffff : 0xf0f2f7, p: [cos(a) * .4, .5 + R() * .03, sin(a) * .4], bump: .16, seed: k }); }             // fluffy cuff
       m.pop();
       m.push().set({ b: 0, t: .3 }); m.box(.19, .17, .05, { c: 0xffc83d, p: [0, .985, .37], m: .4, bv: .03 }); m.box(.09, .08, .06, { c: 0x2d2a32, p: [0, .985, .375] }); m.pop();   // belt buckle
       m.push().set({ b: 5, t: 1 });
-      for (let k = 0; k < 9; k++) { const a = PI * (.02 + .96 * k / 8); m.sph(.1 + .03 * sin(a), 0, { c: k & 1 ? 0xffffff : 0xeef1f7, p: [cos(a) * .3, 1.42 - .1 * sin(a), .4 + sin(a) * .3], bump: .2, seed: k }); }   // beard
+      for (let k = 0; k < 11; k++) { const a = PI * (.02 + .96 * k / 10); m.sph(.1 + .035 * sin(a), 1, { c: k & 1 ? 0xffffff : 0xeef1f7, p: [cos(a) * .3, 1.41 - .1 * sin(a) - (k & 1) * .03, .4 + sin(a) * .3], bump: .16, seed: k }); }   // beard
       m.pop();
-      m.push().set({ b: 7, t: .85 });                                                                                                                          // candy cane on the back
-      for (let k = 0; k < 7; k++) m.cyl(.05, .05, .13, 8, { c: k & 1 ? 0xffffff : 0xff3f4f, p: [.2, .95 + k * .13, -.42], m: .25 });
-      for (let k = 0; k < 6; k++) { const a = PI - k / 5 * PI * .95; m.sph(.062, 0, { c: k & 1 ? 0xff3f4f : 0xffffff, p: [.2 + .15 + cos(a) * .15, 1.83 + sin(a) * .15, -.42], m: .25 }); }
+      m.push([0, .98, -.42], [.06, 0, -.55]).set({ b: 0, t: .4 });                                                                                             // candy cane across the back
+      const cane = k => k & 1 ? 0xffffff : 0xff3f4f; for (let k = 0; k < 7; k++) m.cyl(.048, .048, .12, 12, { c: cane(k), p: [0, -.42 + k * .12, 0], m: .25, sm: true, open: k > 0 }); m.tor(.13, .048, 24, 10, { c: (c, n, f) => cane(1 + (23 - (f / 10 | 0)) / 4 | 0), p: [.13, .36, 0], arc: PI * 1.1, st: -PI * .1, m: .25, sm: true });
       m.pop();
-      m.push().set({ b: 7, t: 1 }); m.sph(.09, 1, { c: 0xffc83d, p: [0, 1.93, -.4], m: .45 }); m.pop();
+      m.push().set({ b: 7, t: 1 }); const bell = sockPt(10.5, PI / 2, .1); m.sph(.085, 2, { c: 0xffc83d, p: bell, m: .44, sm: true }); m.tor(.045, .016, 14, 6, { c: 0xe39a1c, p: [0, bell[1] + .1, bell[2] - .02], m: .4, sm: true }); m.pop();
     }
   }
 };
 
+/* ---------- the body they all share ---------- */
+/** Cuff at the bottom, heel at the back of the head, toe as the nose: [height, forward, half width, half depth, floppiness]. */
+const SOCK = [[.44, 0, .385, .385, 0], [.5, 0, .41, .41, .02], [.62, 0, .39, .39, .08], [.72, 0, .352, .352, .14], [.84, 0, .345, .345, .22], [.95, 0, .342, .342, .3], [1.05, 0, .34, .34, .4], [1.15, 0, .342, .345, .5], [1.26, .005, .35, .355, .6], [1.38, .02, .362, .375, .72], [1.51, .06, .376, .405, .84], [1.62, .14, .386, .41, .92], [1.68, .27, .384, .36, 1], [1.69, .42, .372, .3, 1], [1.68, .57, .345, .245, 1], [1.66, .7, .29, .19, 1], [1.645, .79, .185, .115, 1], [1.641, .828, .085, .052, 1]], TIP = SOCK.length - 1;
+/** The sock s rings up, curving smoothly from one ring to the next. */
+const sockAt = s => { s = clamp(s, 0, TIP); const i = min(TIP - 1, floor(s)), f = s - i, a = SOCK[max(0, i - 1)], c = SOCK[i + 1], d = SOCK[min(TIP, i + 2)]; return SOCK[i].map((b, k) => b + .5 * f * (c[k] - a[k] + f * (2 * a[k] - 5 * b + 4 * c[k] - d[k] + f * (3 * (b - c[k]) + d[k] - a[k])))); };
+/** Which way it runs there, as [up, forward]. */
+const sockDir = s => { const a = sockAt(s - .08), b = sockAt(s + .08), l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+/** A point on its surface, or off it by some distance. q runs round: a quarter turn is the back of the head. */
+const sockPt = (s, q, off = 0) => { const g = sockAt(s), [u, f] = sockDir(s), y = sin(q) * (g[3] + off); return [cos(q) * (g[2] + off), g[0] + y * f, g[1] - y * u]; };
+/** Under the snout it folds in on itself: how far to tuck that away, behind the mouth. */
+const sockFold = (s, q) => -.075 * sstep(8.5, 9.6, s) * (1 - sstep(11.7, 13, s)) * pow(max(0, -sin(q)), 3);
+/** A smooth skin over a grid of points that closes on itself (or not: open). at(i, j): where, c(i, j): colour, k(i, j): knitting, t(i): floppiness, tip and base: points that close the ends. */
+function skin(m, rows, cols, at, o) {
+  const P = [], N = [], F = [], w = cols + (o.open ? 1 : 0), id = o.open ? (i, j) => i * w + clamp(j, 0, cols) : (i, j) => i * w + (j + w) % w; for (let i = 0; i <= rows; i++) for (let j = 0; j < w; j++) P.push(at(i, j));
+  for (let i = 0; i <= rows; i++) { const c = [0, 0, 0]; for (let j = 0; j < w; j++) for (let k = 0; k < 3; k++) c[k] += P[id(i, j)][k] / w; for (let j = 0; j < w; j++) { const p = P[id(i, j)], a = P[id(i, j + 1)], b = P[id(i, j - 1)], u = i < rows ? P[id(i + 1, j)] : o.tip || p, d = i > 0 ? P[id(i - 1, j)] : p, x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2], X = u[0] - d[0], Y = u[1] - d[1], Z = u[2] - d[2]; let n = [y * Z - z * Y, z * X - x * Z, x * Y - y * X]; const r = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]; if (n[0] * r[0] + n[1] * r[1] + n[2] * r[2] < 0) n = r; if (o.n) n = o.n(i, j); let l = hypot(...n); if (l < 1e-9) { n = r; l = hypot(...n) || 1; } N.push(l < 1e-9 ? [0, 1, 0] : [n[0] / l, n[1] / l, n[2] / l]); } }
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) F.push([id(i, j), id(i, j + 1), id(i + 1, j + 1), id(i + 1, j)]); const n = F.length;
+  if (o.tip) { P.push(o.tip); N.push([0, 0, 1]); for (let j = 0; j < w; j++) F.push([P.length - 1, id(rows, j), id(rows, j + 1)]); } if (o.base) { P.push(o.base); N.push([0, -1, 0]); for (let j = 0; j < w; j++) F.push([P.length - 1, id(0, j + 1), id(0, j)]); }
+  const top = f => f >= n && o.tip && f < n + w, row = f => f < n ? f / cols | 0 : top(f) ? rows : -1;
+  return m.add(P, F, { sm: true, ...o, c: typeof o.c === 'function' ? (c, q, f) => o.c(row(f), f % cols) : o.c, t: o.t ? (v, i) => o.t(min(rows, i / w | 0)) : 0, uv: o.k && ((f, q) => { const i = row(f), j = f % cols; if (f < n) return o.k(i + (q > 1 ? 1 : 0), j + (q === 1 || q === 2 ? 1 : 0)); return top(f) ? q ? o.k(rows, j + q - 1) : o.tk || o.k(rows, j + .5) : q ? o.k(0, j + 2 - q) : o.k(0, j + .5); }) }, N);
+}
+/** A band that hugs the sock between two places along it, and slips out of sight under the chin. win(q): where round the head it shows. */
+function wrapBand(m, s0, s1, th, o = {}) {
+  const prof = [[-.05, -.8], [.01, .1], [.08, .7], [.26, 1], [.5, 1.07], [.74, 1], [.92, .7], [.99, .1], [1.05, -.8]], K = o.cols || 40, dive = min(.025, th * .7), win = o.win || (q => sstep(-.52, -.36, sin(q))), fine = o.fine || 1.5;
+  return skin(m, prof.length - 1, K, (i, j) => { const q = j / K * TAU, w = win(q), [a, h] = prof[i]; const s = lerp(s0, s1, a); return sockPt(s, q, th * h * w - dive * (1 - w) + sockFold(s, q)); }, { b: 0, t: i => sockAt(lerp(s0, s1, prof[i][0]))[4], k: (i, j) => [j / K * round(36 * fine), prof[clamp(i, 0, 8)][0] * (s1 - s0) * 1.9 * fine], ...o });
+}
+
 function heroGeo(id) {
-  const L = HERO_LOOK[id], m = new MB();
-  // The sock itself: cuff at the bottom, heel at the back of the head, toe as the nose.
-  const rings = [
-    { y: .44, z: 0, rx: .385, ry: .385, t: 0 }, { y: .5, z: 0, rx: .41, ry: .41, t: .02 }, { y: .62, z: 0, rx: .39, ry: .39, t: .08 }, { y: .72, z: 0, rx: .352, ry: .352, t: .14 },
-    { y: .84, z: 0, rx: .345, ry: .345, t: .22 }, { y: .95, z: 0, rx: .342, ry: .342, t: .3 }, { y: 1.05, z: 0, rx: .34, ry: .34, t: .4 }, { y: 1.15, z: 0, rx: .342, ry: .345, t: .5 },
-    { y: 1.26, z: .005, rx: .35, ry: .355, t: .6 }, { y: 1.38, z: .02, rx: .362, ry: .375, t: .72 }, { y: 1.51, z: .06, rx: .376, ry: .405, t: .84 }, { y: 1.62, z: .14, rx: .386, ry: .41, t: .92 },
-    { y: 1.68, z: .27, rx: .384, ry: .36, t: 1 }, { y: 1.69, z: .42, rx: .372, ry: .3, t: 1 }, { y: 1.68, z: .57, rx: .345, ry: .245, t: 1 }, { y: 1.66, z: .7, rx: .29, ry: .19, t: 1 }, { y: 1.645, z: .79, rx: .185, ry: .115, t: 1 }
-  ];
-  const seg = L.seg, back = j => { const a = j / seg * TAU + PI / seg; return sin(a); };
+  const L = HERO_LOOK[id], m = new MB(); m.K = [];
+  // The sock itself. Colours are picked on a coarse grid, the surface is three times finer.
+  const cols = L.seg * 2, rows = TIP * 3, S = i => i / 3, Q = j => j / cols * TAU;
+  const vAt = (s, q) => { const i = clamp(s * 3, 0, rows - .001), j = ((q / TAU % 1) + 1) % 1 * cols, a = i | 0, b = j | 0, f = i - a, g = j - b, c = (b + 1) % cols, R = (x, y) => lerp(run[y][x], run[y][x + 1], f); return lerp(lerp(mid[a], mid[a + 1], f), lerp(R(a, b), R(a, c), g), .2) / ROW; };
+  const run = [], mid = [0]; for (let j = 0; j < cols; j++) { run.push([0]); for (let i = 1; i <= rows; i++) { const a = sockPt(S(i - 1), Q(j)), b = sockPt(S(i), Q(j)); run[j].push(run[j][i - 1] + hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); } } for (let i = 1; i <= rows; i++) { const a = sockAt(S(i - 1)), b = sockAt(S(i)); mid.push(mid[i - 1] + hypot(b[0] - a[0], b[1] - a[1], (b[2] - a[2]) * .7)); }
+  const knit = (i, j) => { const J = (floor(j) + cols) % cols; return [j / cols * 36, lerp(mid[i], run[J][i], .2) / ROW]; }, toe = (i, j) => { const g = sockAt(S(i)), a = atan2(sin(Q(j)) * g[3], cos(Q(j)) * g[2]), J = (floor(j) + cols) % cols, e = sockPt(TIP, Q(J)), d = run[J][rows] - run[J][i] + hypot(e[0], e[1] - 1.641, e[2] - .85); return [cos(a) * d / COL, sin(a) * d / ROW]; };
   m.push().set({ b: 0 });
-  m.sweep(rings, seg, { c: (i, j) => {
-    if (i >= 14) return L.patch;
-    if (i >= 9 && i <= 12 && back(j) > (i === 9 ? .72 : i === 12 ? .55 : .3)) return L.patch;
-    return L.ring(i, j);
-  } });
+  const HID = [.4, .72, .84, .9], throat = (i, j) => i > 26 && abs(wrapAng(Q(j + .5) + PI / 2)) + PI / cols < HID[min(3, i - 27)];                                      // the part a closed lip hides is the dark of the mouth
+  skin(m, 42, cols, (i, j) => sockPt(S(i), Q(j), sockFold(S(i), Q(j))), { t: i => sockAt(S(i))[4], k: knit, base: [0, .53, 0], c: (i, j) => i < 0 ? mixHex(L.ring(0, j >> 1), 0x000000, .45) : throat(i, j) ? L.mouth : L.ring(i / 3 | 0, j >> 1) });
+  const heel = (i, j) => { const a = i / 14; return [10.3 - 1.4 * cos(a * PI), PI / 2 + (j / 14 - .5) * 2.5 * sin(a * PI)]; }; skin(m, 14, 14, (i, j) => { const [a, q] = heel(i, j), e = min(1, 6 * min(i / 14, 1 - i / 14, j / 14, 1 - j / 14)); return sockPt(a, q, .002 + .007 * e); }, { open: true, n: (i, j) => { const [a, q] = heel(i, j), x = sockPt(a, q), y = sockPt(a, q, .05); return [y[0] - x[0], y[1] - x[1], y[2] - x[2]]; }, c: L.patch, t: i => sockAt(heel(i, 7)[0])[4], k: (i, j) => { const [a, q] = heel(clamp(i, 0, 14), clamp(j, 0, 14)); return [q / TAU * 36, vAt(a, q)]; } });
+  skin(m, rows - 42, cols, (i, j) => sockPt(S(42 + i), Q(j)), { t: i => sockAt(S(42 + i))[4], c: L.patch, k: (i, j) => toe(42 + i, j), tip: [0, 1.641, .85], tk: [0, 0] });
   m.pop();
   // jaw with a bright mouth
   m.push().set({ b: HB.jaw, t: 1 });
-  m.sph(.3, 1, { c: (c, n) => c[1] > .13 ? L.mouth : L.base, p: [0, 1.475, .4], s: [1.02, .42, 1.12] });
-  m.sph(.15, 1, { c: L.tongue, p: [0, 1.55, .48], s: [1, .32, 1.35] });
+  const lip = [-90, -72, -54, -38, -24, -12, -2, 7, 14, 19], bowl = a => [cos(a * DEG) * .3, sin(a * DEG) * .3]; m.push([0, 1.475, .4], [0, 0, 0], [1.02, .42, 1.12]);
+  m.lathe([...lip.map(bowl), [.262, .112], [.24, .108]].map(([x, y]) => [max(0, x), y]), 26, { c: L.base, sm: true, open: true }); m.lathe([[.25, .107], [.12, .08], [0, .07]], 26, { c: L.mouth, sm: true, open: true }); m.pop();
+  m.sph(.1, 1, { c: L.mouth, p: [0, 1.52, .36], s: [2.5, .5, 1], sm: true }); m.sph(.15, 2, { c: L.tongue, p: [0, 1.55, .48], s: [1, .32, 1.35], sm: true });
   m.pop();
-  m.push().set({ b: 0, t: 1 }); m.sph(.27, 1, { c: L.mouth, p: [0, 1.56, .42], s: [1, .3, 1.1] }); m.pop();
-  // googly eyes
+  m.push().set({ b: 0, t: 1 }); m.sph(.27, 2, { c: L.mouth, p: [0, 1.505, .4], s: [1, .5, 1.02], sm: true }); m.pop();
+  // googly eyes. Pupils and glints are painted by the shader.
   for (const s of [-1, 1]) {
-    m.push().set({ b: 0, t: 1 }); m.sph(.185, 2, { c: 0xffffff, p: [s * .195, 1.985, .27], sm: true, m: .34 }); m.pop();
-    m.push().set({ b: HB.pupil, t: 1 }); m.sph(.092, 2, { c: 0x17131c, p: [s * .195, 1.995, .4], s: [1, 1, .72], sm: true, m: .45 }); m.sph(.028, 1, { c: 0xffffff, p: [s * .195 + .035, 2.035, .463], m: .9 }); m.pop();
-    m.push().set({ b: HB.lid, t: 1 }); m.sph(.195, 1, { c: mixHex(L.base, 0x000000, .12), p: [s * .195, 1.985, .27] }); m.pop();
+    m.push().set({ b: 0, t: 1 }); m.sph(.185, 3, { c: 0xffffff, p: [s * .195, 1.985, .27], sm: true, m: .34, kind: 2, kx: s * -.05 }); m.pop();
+    m.push().set({ b: HB.lid, t: 1 }); m.sph(.197, 2, { c: mixHex(L.base, 0x000000, .12), p: [s * .195, 1.985, .27], sm: true }); m.pop();
   }
-  // arms, hands, legs, shoes
+  // arms with round shoulders, hands, legs, shoes
   for (const s of [-1, 1]) {
-    m.push().set({ b: s < 0 ? HB.armL : HB.armR, t: .5 });
-    m.cyl(.062, .072, .36, 7, { c: L.limb, p: [s * .37, .97, 0] }); m.sph(.12, 1, { c: L.hand, p: [s * .37, .755, .01], s: [.92, 1.05, 1] }); m.sph(.052, 0, { c: L.hand, p: [s * .3, .78, .08] });
+    m.push([s * .37, .79, 0], [0, 0, s * .07]).set({ b: s < 0 ? HB.armL : HB.armR, t: .5 });
+    m.lathe([[.056, -.03], [.064, .04], [.069, .12], [.077, .21], [.088, .28], [.093, .32], [.091, .355], [.08, .39], [.058, .417], [.03, .432], [0, .436]], 14, { c: L.limb, sm: true }); m.pop();
+    m.push().set({ b: s < 0 ? HB.armL : HB.armR, t: .5 }); m.sph(.12, 2, { c: L.hand, p: [s * .37, .755, .01], s: [.92, 1.05, 1], sm: true }); m.sph(.054, 1, { c: L.hand, p: [s * .295, .785, .075], sm: true });
     m.pop();
     m.push().set({ b: s < 0 ? HB.legL : HB.legR, t: 0 });
-    m.cyl(.075, .085, .36, 7, { c: L.limb, p: [s * .17, .32, 0] });
+    m.cyl(.075, .085, .36, 10, { c: L.limb, p: [s * .17, .32, 0], sm: true });
     m.box(.215, .15, .4, { c: L.shoe, p: [s * .17, .125, .06], bv: .055, tz: .82 }); m.box(.235, .06, .43, { c: L.sole, p: [s * .17, .035, .06], bv: .025 }); m.box(.1, .04, .1, { c: 0xffffff, p: [s * .17, .205, .1], r: [.35, 0, 0] });
     m.pop();
   }
   L.extra(m);
   return m.ao(.3, .05, 1.1).geo('bones');
 }
-
-/** The hero on screen: one mesh, posed every frame from the player's motion. */
 const Hero = {
   mesh: null, geos: {}, ph: 0, bx: 0, bz: 0, vbx: 0, vbz: 0, sq: 0, vsq: 0, lean: 0, roll: 0, slideK: 0, airK: 0, jaw: 0, jawT: 0, blink: 3, flash: 0, look: 0, spin: 0, pvx: 0, pvz: 0, tumble: 0, dead: 0, wave: 0, foot: 0,
   init() {
@@ -5639,9 +5685,9 @@ const Hero = {
     const B = this.bones(); B[0].copy(this.root);
     this.jawT = max(this.jawT - dt * 2.4, 0); const open = max(clamp01(this.jawT), K * .85, A * .35, this.dead * .7);
     this.jaw = damp(this.jaw, open, 18, dt);
-    this.part(HB.jaw, 0, 1.52, .12, .12 + this.jaw * .62, 0, 0);
+    this.part(HB.jaw, 0, 1.52, .12, .22 + this.jaw * .55, 0, 0);
     const lk = sin(t * .7) * .5 + sin(t * 1.9) * .2; this.look = damp(this.look, lk * idle, 6, dt);
-    this.part(HB.pupil, 0, 0, 0, 0, 0, 0, 1, this.look * .05 + clamp(this.bx, -.3, .3) * -.14, clamp(P.vy * -.002, -.04, .04) - .01, 0);
+    this.mat.uniforms.uLook.value.set(this.look * .3 - clamp(this.bx, -.3, .3) * .8, clamp(P.vy * -.012, -.22, .22));
     this.blink -= dt; if (this.blink < -.13) this.blink = 1.6 + rnd(3.4);
     this.part(HB.lid, 0, 1.985, .27, 0, 0, 0, this.blink < 0 || this.dead > .5 ? 1 : .01);
     this.part(HB.bit, 0, 1.7, -.2, clamp(-this.bz * .9 + sin(t * 9) * .05 * run, -.6, .6), 0, clamp(this.bx * .9, -.5, .5));
@@ -5874,10 +5920,10 @@ Object.assign(HERO_LOOK, {
     base: 0xb0adcb, patch: 0x6a6394, shoe: 0x241d38, sole: 0xf4f1e6, hand: 0xffffff, limb: 0x9c99ba, mouth: 0x5a1f35, tongue: 0xff8fa0, seg: 16,
     ring: (i, j) => i < 7 ? ((j === 11 || j === 12) && i > 1 ? 0xf7f4ea : 0x49397c) : i === 7 ? 0xf7f4ea : j & 1 ? 0xa4a1c0 : 0xb6b3d2,
     extra(m) {
-      m.push([0, 2.08, -.2], [-.36, 0, .1]).set({ b: 0, t: 1 }); m.cyl(.5, .5, .05, 20, { c: 0x2b2340, bv: .02 }); m.cyl(.325, .36, .56, 16, { c: 0x342a4e, p: [0, .29, 0], bv: .03 }); m.cyl(.34, .345, .12, 16, { c: 0xffc62b, p: [0, .09, 0], open: true, m: .3 }); m.box(.12, .14, .04, { c: 0xffe88a, p: [.12, .09, .33], m: .4 }); m.pop();
-      m.push().set({ b: 0, t: 1 }); m.tor(.2, .026, 16, 5, { c: 0xffc62b, p: [.205, 1.985, .455], r: [-.1, .12, 0], m: .45 }); for (let k = 0; k < 6; k++) m.sph(.022, 0, { c: 0xffc62b, p: [.4 + sin(k * .6) * .05, 1.94 - k * .11, .42 - k * .045], m: .45 });
-      for (const s of [-1, 1]) { m.sph(.11, 1, { c: 0xffffff, p: [s * .11, 1.585, .845], s: [1.25, .6, .6], r: [0, s * .3, s * -.2] }); m.sph(.08, 1, { c: 0xf2effa, p: [s * .245, 1.6, .77], s: [1.35, .6, .6], r: [0, s * .6, s * .25] }); m.tor(.055, .028, 9, 5, { c: 0xf2effa, p: [s * .35, 1.67, .68], arc: PI * 1.5, st: s > 0 ? -PI * .6 : PI * .1 }); } m.pop();
-      m.push().set({ b: 0, t: .55 }); for (const s of [-1, 1]) m.prism([[0, 0], [s * .2, .12], [s * .2, -.12]].sort((a, b) => s * (a[1] - b[1]) || 0), .07, { c: 0xff4f93, p: [0, 1.17, .385], cen: [s * .12, 0] }); m.sph(.055, 1, { c: 0xe03278, p: [0, 1.17, .4] }); m.pop();
+      m.push([0, 2.08, -.2], [-.36, 0, .1]).set({ b: 0, t: 1 }); m.cyl(.5, .5, .05, 34, { c: 0x2b2340, bv: .02 }); m.cyl(.325, .36, .56, 30, { c: 0x342a4e, p: [0, .29, 0], bv: .03 }); m.cyl(.34, .345, .12, 30, { sm: true, c: 0xffc62b, p: [0, .09, 0], open: true, m: .3 }); m.box(.12, .14, .04, { c: 0xffe88a, p: [.12, .09, .33], m: .4 }); m.pop();
+      m.push().set({ b: 0, t: 1 }); m.tor(.2, .026, 34, 8, { sm: true, c: 0xffc62b, p: [.205, 1.985, .455], r: [-.1, .12, 0], m: .45 }); const hang = sockPt(12.3, .06, .014); for (let k = 0; k < 15; k++) m.sph(.0175, 1, { c: 0xffc62b, p: k < 4 ? [.385, 1.89, .455].map((v, i) => lerp(v, hang[i], k / 4)) : sockPt(12.3 - (k - 4) * .37, .06 + (k - 4) * .02, .014), m: .45, sm: true });
+      for (const s of [-1, 1]) { m.sph(.11, 2, { sm: true, c: 0xffffff, p: [s * .11, 1.585, .845], s: [1.25, .6, .6], r: [0, s * .3, s * -.2] }); m.sph(.08, 2, { sm: true, c: 0xf2effa, p: [s * .245, 1.6, .77], s: [1.35, .6, .6], r: [0, s * .6, s * .25] }); m.tor(.055, .028, 18, 8, { sm: true, c: 0xf2effa, p: [s * .35, 1.67, .68], arc: PI * 1.5, st: s > 0 ? -PI * .6 : PI * .1 }); } m.pop();
+      m.push().set({ b: 0, t: .55 }); for (const s of [-1, 1]) m.prism([[0, 0], [s * .2, .12], [s * .2, -.12]].sort((a, b) => s * (a[1] - b[1]) || 0), .07, { c: 0xff4f93, p: [0, 1.12, .385], cen: [s * .12, 0] }); m.sph(.055, 1, { c: 0xe03278, p: [0, 1.12, .4] }); m.pop();
       m.push().set({ b: 0, t: .2 }); for (const y of [.7, .85, 1.0]) m.sph(.036, 1, { c: 0xffc62b, p: [0, y, .358], m: .45 }); m.tor(.17, .017, 12, 4, { c: 0xffc62b, p: [.17, .86, .315], arc: PI, st: PI, r: [0, .45, 0], m: .45 }); m.pop();
     }
   },
@@ -5887,9 +5933,9 @@ Object.assign(HERO_LOOK, {
     ring: (i, j) => i < 4 ? (i & 1 ? 0xffffff : 0xe0463f) : (i + j) % 4 === 0 || (i - j + 64) % 4 === 0 ? 0xf6e7c3 : 0x2f94b8,
     extra(m) {
       const hat = [[-.66, -.02], [-.36, -.1], [0, -.13], [.36, -.1], [.66, -.02], [.55, .2], [.32, .4], [0, .5], [-.32, .4], [-.55, .2]];
-      m.push([0, 2.13, -.1], [-.3, 0, .07]).set({ b: 0, t: 1 }); m.prism(hat.map(p => [p[0] * 1.07, p[1] * 1.12]), .2, { c: 0xffc62b, cen: [0, .1], m: .25 }); m.prism(hat, .34, { c: 0x2a2144, cen: [0, .1], bv: .1 }); m.cyl(.15, .15, .05, 12, { c: 0xffffff, p: [0, .16, .18], r: [PI / 2, 0, 0], bv: .015 }); for (const s of [-1, 1]) { m.sph(.035, 0, { c: 0x2a2144, p: [s * .055, .175, .205] }); m.box(.36, .035, .03, { c: 0xe9e4f5, p: [0, .06, .175], r: [0, 0, s * .5] }); } m.pop();
-      m.push().set({ b: 0, t: 1 }); m.lathe([[.17, 0], [.15, .05], [0, .075]], 12, { c: 0x1d1730, p: [-.195, 1.985, .425], r: [PI / 2 - .05, 0, 0] }); m.tor(.4, .024, 20, 4, { c: 0x1d1730, p: [0, 1.95, .09], r: [PI / 2 - .3, .2, 0], s: [.93, .8, 1] }); m.pop();
-      m.push().set({ b: 5, t: 1 }); for (let k = 0; k < 7; k++) { const a = PI * (.05 + .9 * k / 6); m.sph(.09 + .035 * sin(a), 0, { c: k & 1 ? 0xe2872e : 0xc96f1f, p: [cos(a) * .28, 1.4 - .12 * sin(a), .42 + sin(a) * .27], bump: .2, seed: k }); } m.sph(.075, 0, { c: 0xffc62b, p: [0, 1.17, .7], m: .35 }); m.sph(.07, 0, { c: 0xe2872e, p: [0, 1.08, .7] }); m.pop();
+      m.push([0, 2.13, -.1], [-.3, 0, .07]).set({ b: 0, t: 1 }); m.prism(hat.map(p => [p[0] * 1.07, p[1] * 1.12]), .2, { c: 0xffc62b, cen: [0, .1], m: .25 }); m.prism(hat, .34, { c: 0x2a2144, cen: [0, .1], bv: .1 }); m.cyl(.15, .15, .05, 28, { c: 0xffffff, m: MAT.plain, p: [0, .16, .18], r: [PI / 2, 0, 0], bv: .015 }); for (const s of [-1, 1]) { m.sph(.035, 0, { c: 0x2a2144, p: [s * .055, .175, .205] }); m.box(.36, .035, .03, { c: 0xe9e4f5, p: [0, .06, .175], r: [0, 0, s * .5] }); } m.pop();
+      m.push().set({ b: 0, t: 1 }); m.lathe([64, 50, 36, 22, 10, 0].map(a => [sin(a * DEG) * .197, cos(a * DEG) * .197]), 26, { c: 0x241c3a, m: .08, sm: true, open: true, p: [-.195, 1.985, .27], r: [PI / 2 + .02, 0, 0] }); m.tor(.192, .017, 34, 6, { c: 0x241c3a, m: .08, sm: true, p: [-.195, 1.985, .27], r: [0, PI / 2, .75] }); m.pop(); wrapBand(m, 11.2, 11.5, .018, { c: 0x241c3a, m: .08 });
+      m.push().set({ b: 5, t: 1 }); for (let k = 0; k < 7; k++) { const a = PI * (.05 + .9 * k / 6); m.sph(.09 + .035 * sin(a), 1, { c: k & 1 ? 0xe2872e : 0xc96f1f, p: [cos(a) * .28, 1.4 - .12 * sin(a), .42 + sin(a) * .27], bump: .16, seed: k }); } m.sph(.075, 2, { sm: true, c: 0xffc62b, p: [0, 1.17, .7], m: .35 }); m.sph(.07, 1, { c: 0xe2872e, p: [0, 1.08, .7] }); m.pop();
       m.push().set({ b: HB.armL, t: .5 }); m.cyl(.13, .1, .15, 9, { c: 0xffc62b, p: [-.37, .75, .01], m: .4 }); m.tor(.12, .035, 11, 6, { c: 0xe6ecf8, p: [-.37, .55, .05], arc: PI * 1.35, st: PI * .55, r: [0, -PI / 2, 0], m: .46 }); m.pop();
       m.push().set({ b: 0, t: .15 }); m.cyl(.375, .37, .09, 16, { c: 0x5b3a22, p: [0, .74, 0], open: true }); m.box(.2, .16, .05, { c: 0xffc62b, p: [0, .74, .365], bv: .03, m: .4 }); m.box(.1, .07, .06, { c: 0x5b3a22, p: [0, .74, .37] }); m.pop();
     }
@@ -5899,21 +5945,21 @@ Object.assign(HERO_LOOK, {
     base: 0xeed9b4, patch: 0x8a5d3b, shoe: 0x4a2f22, sole: 0xc9a36a, hand: 0xeed9b4, limb: 0xc49a5e, mouth: 0x4d1f28, tongue: 0xff7a93, seg: 16,
     ring: (i, j) => i < 7 ? ((j === 11 || j === 12) && i > 3 ? 0xffffff : (j === 10 || j === 13) && i > 1 ? 0xa97f48 : 0xc9a066) : i === 7 ? 0xa97f48 : 0xeed9b4,
     extra(m) {
-      m.push([0, 2.1, -.22], [-.36, 0, -.13]).set({ b: 0, t: 1 }); m.lathe([[.3, .02], [.55, -.02], [.585, .02], [.55, .045], [.3, .06]], 20, { c: 0x5d4334, open: true }); m.lathe([[.335, 0], [.345, .16], [.3, .33], [.2, .37], [.1, .31], [0, .29]], 16, { c: 0x6b4d3b, sq: 1.05 }); m.cyl(.35, .345, .1, 16, { c: 0x23b3a4, p: [0, .085, 0], open: true }); m.box(.05, .2, .02, { c: 0xffc62b, p: [-.3, .2, .16], r: [0, -1, .3] }); m.pop();
-      m.push().set({ b: 0, t: .5 }); for (const s of [-1, 1]) { const q = [[.01, -.25], [.27, -.04], [.21, .03], [.3, .07], [.15, .22]].map(p => [s * p[0], p[1]]); m.prism(s > 0 ? q : q.reverse(), .05, { c: 0xb68a50, p: [0, 1.08, .37], r: [-.05, s * .42, 0], cen: [s * .15, .02] }); } m.cyl(.4, .37, .17, 14, { c: 0xb68a50, p: [0, 1.22, -.06], open: true }); m.pop();
+      m.push([0, 2.1, -.22], [-.36, 0, -.13]).set({ b: 0, t: 1 }); m.lathe([[.3, .02], [.55, -.02], [.585, .02], [.55, .045], [.3, .06]], 34, { c: 0x5d4334, open: true, sm: .7 }); m.lathe([[.335, 0], [.345, .16], [.3, .33], [.2, .37], [.1, .31], [0, .29]], 30, { c: 0x6b4d3b, sq: 1.05, sm: .6 }); m.cyl(.352, .347, .1, 30, { sm: true, c: 0x23b3a4, p: [0, .085, 0], open: true }); m.box(.05, .2, .02, { c: 0xffc62b, p: [-.3, .2, .16], r: [0, -1, .3] }); m.pop();
+      m.push().set({ b: 0, t: .5 }); for (const s of [-1, 1]) { const q = [[.01, -.25], [.27, -.04], [.21, .03], [.3, .07], [.15, .22]].map(p => [s * p[0], p[1]]); m.prism(s > 0 ? q : q.reverse(), .05, { c: 0xb68a50, p: [0, 1.08, .37], r: [-.05, s * .42, 0], cen: [s * .15, .02] }); } m.pop(); wrapBand(m, 7.15, 8.45, .055, { c: 0xb68a50, win: q => sstep(-.78, -.5, sin(q)), fine: 1 });
       m.push().set({ b: 0, t: .3 }); m.box(.1, .3, .035, { c: 0xf0394f, p: [0, .93, .37], tx: .55, r: [.03, 0, .06] }); m.box(.09, .08, .05, { c: 0xc92540, p: [.005, 1.09, .375] }); m.cyl(.372, .372, .085, 14, { c: 0x8a6238, p: [0, .68, 0], open: true }); m.box(.15, .13, .04, { c: 0xffc62b, p: [.06, .68, .37], bv: .02, m: .4 }); m.pop();
-      brows(m, 0x5d4334, .1, 2.19, .25, .07); m.push().set({ b: 0, t: 1 }); m.cyl(.018, .012, .3, 5, { c: 0xfff1cf, p: [.2, 1.5, .82], r: [1.25, 0, -.5] }); m.pop();
+      m.push().set({ b: 0, t: 1 }); m.cyl(.018, .012, .3, 5, { c: 0xfff1cf, p: [.2, 1.5, .82], r: [1.25, 0, -.5] }); m.pop();
     }
   },
   /** Silent but fluffy: split toe, red headband and scarf. */
   tabi: {
     base: 0x35406e, patch: 0x4a589a, shoe: 0x1f2542, sole: 0xffffff, hand: 0x35406e, limb: 0x2c355d, mouth: 0x40122a, tongue: 0xff7a93, seg: 14,
-    ring: (i, j) => i < 3 ? 0x1f2542 : (j === 9 && i === 5) || (j === 10 && i === 4) || (j === 11 && i === 5) || (j === 12 && i === 6) || (j === 8 && i === 6) ? 0x8fa0ea : i >= 9 && i <= 12 && j > 7 && j < 14 ? 0x46538f : 0x35406e,
+    ring: (i, j) => i < 3 ? 0x1f2542 : (j === 9 && i === 5) || (j === 10 && i === 4) || (j === 11 && i === 5) || (j === 12 && i === 6) || (j === 8 && i === 6) ? 0x8fa0ea : 0x35406e,
     extra(m) {
-      m.push().set({ b: 0, t: 1 }); m.lathe([[.405, -.06], [.43, -.04], [.43, .06], [.405, .08]], 14, { c: 0xf0334d, p: [0, 1.79, .1], r: [.42, 0, 0], s: [1, 1, .98], open: true }); m.box(.26, .15, .04, { c: 0xe3e9f6, p: [0, 1.99, -.29], r: [.42, 0, 0], bv: .03, m: .42 });
-      m.sph(.155, 1, { c: 0x4a589a, p: [-.125, 1.645, .82], s: [.85, .85, 1.15] }); m.sph(.185, 1, { c: 0x4a589a, p: [.09, 1.65, .8], s: [.95, .9, 1.15] }); m.box(.03, .24, .3, { c: 0x1f2542, p: [-.035, 1.665, .84] }); m.pop();
-      m.push().set({ b: 7, t: 1 }); for (const s of [-1, 1]) m.box(.11, .62, .03, { c: s > 0 ? 0xf0334d : 0xc92540, p: [s * .1, 1.5, -.46], r: [.35, 0, s * .22], tx: .55 }); m.sph(.08, 1, { c: 0xc92540, p: [0, 1.78, -.36] }); m.pop();
-      m.push().set({ b: 0, t: .55 }); m.tor(.35, .085, 14, 6, { c: 0xf0334d, p: [0, 1.17, 0], r: [PI / 2, 0, 0], s: [1.03, 1.03, 1.15], sm: .4 }); m.tor(.35, .06, 14, 6, { c: 0xc92540, p: [0, 1.06, .01], r: [PI / 2 + .08, 0, 0], sm: .4 }); m.pop(); m.push().set({ b: 7, t: .7 }); m.box(.2, .55, .05, { c: 0xf0334d, p: [.14, .92, -.42], r: [.3, 0, .16], tx: .7 }); m.pop();
+      wrapBand(m, 10.85, 11.75, .038, { c: 0xf0334d }); for (const s of [0, 1]) wrapBand(m, 10.98, 11.62, .056, { c: 0x9fabc6, m: .36, cols: 96, win: q => { const a = abs(wrapAng(q - (s ? .3 : PI - .3))); return 1 - sstep(.3, .36, a); } });
+      m.push().set({ b: 0, t: 1 }); m.sph(.155, 2, { c: 0x4a589a, p: [-.125, 1.645, .82], s: [.85, .85, 1.15], sm: true }); m.sph(.185, 2, { c: 0x4a589a, p: [.09, 1.65, .8], s: [.95, .9, 1.15], sm: true }); m.sph(1, 2, { c: 0x141a33, p: [-.036, 1.652, .8], s: [.012, .124, .163], m: MAT.plain, sm: true }); m.pop();
+      m.push().set({ b: 7, t: 1 }); for (const s of [-1, 1]) m.box(.12, .64, .03, { c: s > 0 ? 0xf0334d : 0xc92540, p: [s * .1, 1.61, -.41], r: [.5, 0, s * .22], tx: .5 }); m.sph(.075, 2, { c: 0xc92540, p: [0, 1.885, -.235], s: [1.25, .8, 1], sm: true }); m.pop();
+      m.push().set({ b: 0, t: .55 }); m.tor(.35, .085, 28, 9, { c: 0xf0334d, p: [0, 1.17, 0], r: [PI / 2, 0, 0], s: [1.03, 1.03, 1.15], sm: true }); m.tor(.35, .06, 28, 8, { c: 0xc92540, p: [0, 1.06, .01], r: [PI / 2 + .08, 0, 0], sm: true }); m.pop(); m.push().set({ b: 7, t: .7 }); m.box(.2, .55, .05, { c: 0xf0334d, p: [.14, .92, -.42], r: [.3, 0, .16], tx: .7 }); m.pop();
       m.push().set({ b: 0, t: .15 }); m.cyl(.36, .36, .1, 14, { c: 0xf0334d, p: [0, .72, 0], open: true }); m.push([.16, .74, .345], [0, .4, .2], .36); m.prism(starPts(6, .47, .22), .1, { c: 0xe3e9f6, m: .42, cen: [0, 0] }); m.cyl(.2, .2, .16, 9, { c: 0x4b3aa8, r: [PI / 2, 0, 0] }); m.pop(); m.pop();
       brows(m, 0x1f2542, .42, 2.17, .3);
     }
@@ -5923,10 +5969,10 @@ Object.assign(HERO_LOOK, {
     base: 0xff5fa8, patch: 0xffe14d, shoe: 0xffffff, sole: 0x5ff0ff, hand: 0xffc9a3, limb: 0x8f5bff, mouth: 0x6b1040, tongue: 0xff9fb5, seg: 16,
     ring: (i, j) => [0xff5fa8, 0xff5fa8, 0x46e6d6, 0x8f5bff, 0x8f5bff, 0xffe14d][(i + (j % 4 < 2 ? 0 : 1)) % 6],
     extra(m) {
-      m.push().set({ b: 0, t: 0 }); m.tor(.4, .085, 16, 6, { c: 0x46e6d6, p: [0, .56, 0], r: [PI / 2 + .05, 0, 0], sm: .4 }); m.pop(); m.push().set({ b: 0, t: .1 }); m.tor(.375, .075, 16, 6, { c: 0xff5fa8, p: [0, .69, 0], r: [PI / 2 - .06, 0, 0], sm: .4 }); m.pop(); m.push().set({ b: 0, t: .18 }); m.tor(.36, .065, 16, 6, { c: 0xffe14d, p: [0, .81, 0], r: [PI / 2 + .07, 0, 0], sm: .4 }); m.pop();
-      m.push().set({ b: 0, t: 1 }); m.lathe([[.41, -.07], [.44, -.05], [.44, .06], [.41, .08]], 16, { c: 0x5ff0c8, p: [0, 1.8, .09], r: [.42, 0, 0], open: true, m: MAT.terry }); m.pop();
+      m.push().set({ b: 0, t: 0 }); m.tor(.4, .085, 30, 9, { c: 0x46e6d6, p: [0, .56, 0], r: [PI / 2 + .05, 0, 0], sm: true }); m.pop(); m.push().set({ b: 0, t: .1 }); m.tor(.375, .075, 30, 9, { c: 0xff5fa8, p: [0, .69, 0], r: [PI / 2 - .06, 0, 0], sm: true }); m.pop(); m.push().set({ b: 0, t: .18 }); m.tor(.36, .065, 30, 9, { c: 0xffe14d, p: [0, .81, 0], r: [PI / 2 + .07, 0, 0], sm: true }); m.pop();
+      wrapBand(m, 10.9, 11.8, .044, { c: 0x5ff0c8 });
       m.push().set({ b: 7, t: 1 }); const R = makeRng(21), H = [0xd8501c, 0xb23a12, 0xec6c2a]; for (let k = 0; k < 9; k++) { const a = PI * (-.02 + 1.04 * k / 8); m.sph(.2 + R() * .05, 1, { c: H[k % 3], p: [cos(a) * .47, 1.92 + sin(a) * .32, -.16 - sin(a) * .06], bump: .32, seed: k + 1, m: MAT.fluff }); } for (let k = 0; k < 7; k++) { const a = PI * (.02 + .96 * k / 6); m.sph(.22 + R() * .05, 1, { c: H[(k + 1) % 3], p: [cos(a) * .42, 1.7 + sin(a) * .34, -.36], bump: .32, seed: k + 20, m: MAT.fluff }); } m.sph(.2, 1, { c: H[2], p: [.16, 2.27, .0], bump: .3, seed: 40, m: MAT.fluff });
-      for (const s of [-1, 1]) m.tor(.115, .022, 13, 5, { c: 0xffd23f, p: [s * .45, 1.52, .02], r: [0, .5 * s, 0], m: .45 }); m.pop();
+      for (const s of [-1, 1]) m.tor(.115, .022, 28, 7, { sm: true, c: 0xffd23f, p: [s * .45, 1.52, .02], r: [0, .5 * s, 0], m: .45 }); m.pop();
       m.push().set({ b: 0, t: 1 }); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) m.box(.03, .1, .03, { c: 0x2b1b3d, p: [s * (.2 + (k - 1) * .09), 2.17 - abs(k - 1) * .03, .37], r: [.4, 0, s * (k - 1) * -.45] }); m.pop();
       for (const s of [-1, 1]) { m.push().set({ b: s < 0 ? HB.armL : HB.armR, t: .5 }); m.cyl(.1, .1, .09, 8, { c: 0x5ff0c8, p: [s * .37, .88, 0], m: MAT.terry }); m.pop(); }
     }
@@ -5936,9 +5982,9 @@ Object.assign(HERO_LOOK, {
     base: 0xbfe8ff, patch: 0xffffff, shoe: 0xffffff, sole: 0xffb6d0, hand: 0xbfe8ff, limb: 0xaadcf6, mouth: 0x6b2340, tongue: 0xff9fb5, seg: 14,
     ring: (i, j) => i < 4 ? (j & 1 ? 0xffffff : 0xf3f5fb) : i === 4 ? 0xffb6d0 : i & 1 ? 0xd2f0ff : 0xb2e3fb,
     extra(m) {
-      m.push([0, 1.82, -.02], [-PI / 2 + .1, 0, 0]).set({ b: 0, t: 1 }); m.lathe([[.47, -.06], [.5, .08], [.46, .26], [.32, .4], [.14, .46], [0, .47]], 14, { c: (c, n, i) => (i / 14 | 0) & 1 ? 0xffc9de : 0xffb0cd, sm: .3 }); for (let k = 0; k < 15; k++) { const a = k / 15 * TAU; m.sph(.095, 0, { c: k & 1 ? 0xffffff : 0xfff0f6, p: [cos(a) * .5, -.05, sin(a) * .5], bump: .15, seed: k }); } m.pop();
-      m.push().set({ b: 0, t: .85 }); for (const s of [-1, 1]) { m.prism([[0, 0], [s * .19, .1], [s * .19, -.1]].sort((a, b) => s * (a[1] - b[1])), .05, { c: 0xff7fae, p: [0, 1.27, .42], cen: [s * .11, 0] }); m.box(.055, .2, .02, { c: 0xff7fae, p: [s * .06, 1.15, .42], r: [0, 0, s * .25] }); } m.sph(.05, 1, { c: 0xe85f93, p: [0, 1.27, .44] }); m.pop();
-      m.push().set({ b: HB.jaw, t: 1 }); m.sph(.17, 1, { c: 0xffe14d, p: [0, 1.51, .85], s: [1.15, .8, .3], m: .25 }); m.sph(.06, 1, { c: 0xff7fae, p: [0, 1.51, .9], m: .3 }); m.tor(.1, .028, 12, 5, { c: 0xff7fae, p: [0, 1.41, .96], r: [.35, 0, 0], m: .3 }); m.pop();
+      m.push([0, 1.82, -.02], [-PI / 2 + .1, 0, 0]).set({ b: 0, t: 1 }); m.lathe([[.47, -.06], [.5, .08], [.46, .26], [.32, .4], [.14, .46], [0, .47]], 30, { c: (c, n, i) => (i / 30 | 0) & 1 ? 0xffc9de : 0xffb0cd, sm: .8 }); for (let k = 0; k < 15; k++) { const a = k / 15 * TAU; m.sph(.095, 1, { c: k & 1 ? 0xffffff : 0xfff0f6, p: [cos(a) * .5, -.05, sin(a) * .5], bump: .1, seed: k }); } m.pop();
+      m.push().set({ b: 0, t: .85 }); for (const s of [-1, 1]) { m.prism([[0, 0], [s * .19, .1], [s * .19, -.1]].sort((a, b) => s * (a[1] - b[1])), .05, { c: 0xff7fae, p: [0, 1.13, .385], cen: [s * .11, 0] }); m.box(.055, .2, .02, { c: 0xff7fae, p: [s * .06, 1.02, .385], r: [0, 0, s * .25] }); } m.sph(.05, 1, { c: 0xe85f93, p: [0, 1.13, .405] }); m.pop();
+      m.push().set({ b: HB.jaw, t: 1 }); m.sph(.17, 2, { sm: true, c: 0xffe14d, p: [0, 1.51, .85], s: [1.15, .8, .3], m: .25 }); m.sph(.06, 2, { sm: true, c: 0xff7fae, p: [0, 1.51, .9], m: .3 }); m.tor(.1, .028, 28, 8, { sm: true, c: 0xff7fae, p: [0, 1.41, .96], r: [.35, 0, 0], m: .3 }); m.pop();
       m.push().set({ b: 0, t: .1 }); m.box(.24, .04, .04, { c: 0xffc62b, p: [.12, .66, .39], r: [0, .3, .3], m: .42 }); m.sph(.045, 1, { c: 0x5fb8ff, p: [.22, .69, .36], m: .3 }); m.pop();
       m.push().set({ b: 7, t: 1 }); m.tor(.09, .032, 10, 5, { c: 0xffd98a, p: [0, 2.3, .12], arc: PI * 1.5, st: -.4, r: [0, .4, 0] }); m.pop();
       brows(m, 0x5f8fb5, .52, 2.19, .28);
@@ -6474,11 +6520,15 @@ function makeWeaveTex() {
   }
   return dataTex(d, S, S, { aniso: 4 });
 }
-/** Little V-shaped knit stitches for anything that used to be a sock. */
+/** Knitted stitches, six by six of them: rg = how steeply the yarn rises across and along, b = its height. */
 function makeKnitTex() {
-  const S = 128, n = 8, d = new Uint8Array(S * S * 4), R = makeRng(8);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = (x / S * n) % 1, v = y / S * n * .75, k = (v + abs(u - .5) * 1.25) % 1, a = abs(k - .5) * 2, edge = abs(u - .5) * 2; let h = (1 - a * a) * (1 - .55 * pow(edge, 6)) * (1 - .7 * pow(1 - edge, 9)); h = clamp01(h * .9 + (R() - .5) * .16 + .08); const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255 * h; d[i + 3] = 255; }
-  return dataTex(d, S, S, { aniso: 4 });
+  const S = 384, n = 6, H = new Float32Array(S * S), d = new Uint8Array(S * S * 4), R = makeRng(8), W = Float32Array.from({ length: n * n }, () => R() - .5), fuzz = tileNoise(61, 48);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const c = x / S * n, e = abs(c % 1 - .5) * 2, v = y / S * n + e * .6, row = floor(v), w = W[row % n * n + floor(c)], k = clamp01((v - row - .5) * (1 + w * .1) + .5), a = abs(k - .5) * 2, r = max(0, 1 - a * a), b = 1 - e;
+    H[y * S + x] = clamp01(.05 + pow(r, .75) * (1 - .55 * pow(e, 7)) * (1 - .75 * pow(b, 7)) * (.86 + w * .07 + .055 * sin((e * 2.4 + k * 1.3) * TAU)) + (fuzz(x / S, y / S) - .5) * .07);
+  }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x, q = i * 4, X = S / n / 2 / 16, l = y * S + (x + S - 1) % S, r = y * S + (x + 1) % S, u = ((y + S - 1) % S) * S + x, o = ((y + 1) % S) * S + x; d[q] = 255 * clamp01(.5 + (H[r] - H[l]) * X); d[q + 1] = 255 * clamp01(.5 + (H[o] - H[u]) * X); d[q + 2] = 255 * H[i]; d[q + 3] = 255; }
+  return dataTex(d, S, S, { aniso: 8 });
 }
 /** Smooth random values on a grid that repeats every n cells. */
 function tileNoise(seed, n) {
@@ -6531,7 +6581,7 @@ const MATS = {};
 function objMat(o = {}) {
   const bones = o.bones || 0, key = !bones && !o.fs ? 'm' + (o.fade ? 1 : 0) + (o.back ? 1 : 0) + (o.knit ? 1 : 0) : ''; if (key && MATS[key]) return MATS[key];
   const own = { uOpacity: { value: 1 } }, defs = { TINTMUL: '1.0' }; if (o.fade) defs.FADE = 1; if (o.knit) defs.KNIT = 1; if (o.back) defs.BACKDROP = 1;
-  if (bones) { defs.BONES = bones; own.uBones = { value: Array.from({ length: bones }, () => new THREE.Matrix4()) }; own.uBend = { value: new THREE.Vector4() }; own.uFlash = { value: 0 }; }
+  if (bones) { defs.BONES = bones; own.uBones = { value: Array.from({ length: bones }, () => new THREE.Matrix4()) }; own.uBend = { value: new THREE.Vector4() }; own.uFlash = { value: 0 }; if (o.knit) own.uLook = { value: new THREE.Vector2() }; }
   const head = bones ? VS_BONES : VS_INST, m = new THREE.ShaderMaterial({ defines: defs, uniforms: { ...DEF_ALL(), ...own }, vertexShader: head + VS_OBJ_MAIN, fragmentShader: FS_OBJ }), depth = () => new THREE.ShaderMaterial({ defines: bones ? { BONES: bones } : {}, uniforms: bones ? m.uniforms : { uSunVP: U.uSunVP }, vertexShader: head + VS_DEPTH_MAIN, fragmentShader: FS_DEPTH, side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 4 });
   m.userData.depth = bones ? depth() : MATS.depth || (MATS.depth = depth()); if (key) MATS[key] = m; return m;
 }
@@ -8942,26 +8992,26 @@ const Icons = {
     for (const k in HEROES) L.push(['h_' + k, () => Hero.geo(k), { yaw: .45, head: 1, ...ICON_AT['h_' + k] }]);
     L.push(['u_coin', () => WeaponGeo.coin(), { yaw: .5 }], ['u_foe', () => EnemyGeo.bunny(0, 0), { yaw: .3 }], ['b_press', () => BossGeo.press(), { yaw: .75 }], ['b_mother', () => BossGeo.mother(), { yaw: .5 }], ['b_agitator', () => BossGeo.agitator(), { yaw: .4 }]);
     L.forEach((q, i) => { this.at[q[0]] = i; }); this.todo = L; this.done = 0; this.cv = document.createElement('canvas'); this.cv.width = this.N * this.C; this.cv.height = this.N * this.R;
-    this.css = document.createElement('style'); document.head.append(this.css); if (TEST && TEST.manual) this.finish(); else { const step = () => { if (this.todo) { if (Game.state === 'menu') this.row(); setTimeout(step, 60); } }; setTimeout(step, 500); }
+    this.css = document.createElement('style'); document.head.append(this.css); if (TEST && TEST.manual) this.finish(); else { const step = () => { if (this.todo) { if (Game.state === 'menu') { const q = this.todo.slice(this.done, this.done + this.C).find(q => q[2] && q[2].head && !Hero.geos[q[0].slice(2)]); if (q) q[1](); else this.row(); } setTimeout(step, 60); } }; setTimeout(step, 500); }   // socks take a moment to knit: one at a time
   },
   finish() { while (this.todo) this.row(); },
   /** Photograph the next row of models. */
   row() {
-    const N = this.N, r = Gfx.r, W = N * this.C, rt = this.rt || (this.rt = new THREE.WebGLRenderTarget(W, N, { samples: 4 })), cam = this.cam || (this.cam = new THREE.PerspectiveCamera(26, 1, .1, 60)), mats = this.mats || (this.mats = [objMat(), objMat({ bones: HB.N })]), from = this.done, list = this.todo.slice(from, from + this.C);
+    const N = this.N, r = Gfx.r, W = N * this.C, rt = this.rt || (this.rt = new THREE.WebGLRenderTarget(W, N, { samples: 4 })), cam = this.cam || (this.cam = new THREE.PerspectiveCamera(26, 1, .1, 60)), mats = this.mats || (this.mats = [objMat(), objMat({ bones: HB.N }), objMat({ bones: HB.N, knit: 1 })]), from = this.done, list = this.todo.slice(from, from + this.C);
     const V = ['uFog', 'uCloud', 'uSunDir', 'uSunCol', 'uSkyCol', 'uGndCol', 'uGrade', 'uTint', 'uShade', 'uGlow', 'uShP', 'uFarP'], keep = V.map(k => U[k].value.clone()), kd = [U.uDirect.value, U.uDetail.value, U.uGround.value];
     U.uFog.value.x = 0; U.uCloud.value.x = 0; U.uShP.value.x = 0; U.uFarP.value.y = 0; U.uDirect.value = 1; U.uDetail.value = 2; U.uGround.value = null; U.uShade.value.set(0, 0, 0); U.uGlow.value.set(1, 1, 1); U.uSunDir.value.set(.45, .75, .6).normalize(); U.uSunCol.value.set(1.55, 1.48, 1.36); U.uSkyCol.value.set(.5, .55, .7); U.uGndCol.value.set(.8, .68, .76); U.uGrade.value.set(1.14, 1.08, 1, 0); U.uTint.value.set(1, 1, 1);
     rt.scissorTest = true; const old = r.autoClear; r.autoClear = false;
     list.forEach(([, make, o = {}], i) => {
       let g = make(), me; const bones = !!g.attributes.aBone, sc = new THREE.Scene(), own = !bones;
-      if (bones) { me = new THREE.Mesh(g, mats[1]); me.rotation.set(0, o.yaw ?? .5, 0); me.updateMatrixWorld(); for (const b of mats[1].uniforms.uBones.value) b.identity(); if (o.head) mats[1].uniforms.uBones.value[HB.lid].makeScale(.001, .001, .001); mats[1].uniforms.uBend.value.set(0, 0, 0, 0); }
+      if (bones) { const mt = mats[o.head ? 2 : 1], u = mt.uniforms; me = new THREE.Mesh(g, mt); me.rotation.set(0, o.yaw ?? .5, 0); me.updateMatrixWorld(); for (const b of u.uBones.value) b.identity(); if (o.head) u.uBones.value[HB.lid].makeScale(.001, .001, .001); u.uBend.value.set(0, 0, 0, 0); }
       else { const a = new THREE.InstancedInterleavedBuffer(new Float32Array([0, 0, 0, o.yaw ?? .45, 1, 1, 1, o.pitch ?? .12, 0xffffff, 0, 0, 0]), 12, 1); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(a, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(a, 4, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(a, 4, 8)); g.instanceCount = 1; me = new THREE.Mesh(g, mats[0]); }
       me.frustumCulled = false; sc.add(me); const p = g.attributes.position.array, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let q = 0; q < p.length; q += 3) for (let k = 0; k < 3; k++) { lo[k] = min(lo[k], p[q + k]); hi[k] = max(hi[k], p[q + k]); }
       const q = o.head ? { y: 1.62 + (o.up || 0), r: .82 * (o.z || 1) } : { y: (lo[1] + hi[1]) / 2, r: max(hi[1] - lo[1], hypot(hi[0] - lo[0], hi[2] - lo[2]) * .82) * .56 * (o.z || 1) }, d = q.r / Math.tan(13 * DEG) * 1.02; cam.position.set(0, q.y + d * .2, d); cam.near = d * .2; cam.far = d * 3; cam.updateProjectionMatrix(); cam.lookAt(0, q.y, 0); cam.updateMatrixWorld();
-      rt.viewport.set(i * N, 0, N, N); rt.scissor.set(i * N, 0, N, N); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, cam); if (own || !o.head) g.dispose();
+      rt.viewport.set(i * N, 0, N, N); rt.scissor.set(i * N, 0, N, N); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, cam); if (g !== Hero.mesh.geometry) g.dispose();
     });
     const buf = this.buf || (this.buf = new Uint8Array(W * N * 4)), cx = this.cv.getContext('2d'), im = this.im || (this.im = cx.createImageData(W, N)); r.readRenderTargetPixels(rt, 0, 0, W, N, buf); for (let y = 0; y < N; y++) im.data.set(buf.subarray((N - 1 - y) * W * 4, (N - y) * W * 4), y * W * 4); cx.putImageData(im, 0, from / this.C * N);
     r.setRenderTarget(null); r.setClearColor(0x88bbee, 1); r.autoClear = old; V.forEach((k, i) => U[k].value.copy(keep[i])); [U.uDirect.value, U.uDetail.value, U.uGround.value] = kd;
-    this.done += this.C; if (this.done >= this.todo.length) { this.todo = null; rt.dispose(); mats[1].dispose(); mats[1].userData.depth.dispose(); this.rt = this.buf = this.im = null; this.publish(); }
+    this.done += this.C; if (this.done >= this.todo.length) { this.todo = null; rt.dispose(); for (const q of [mats[1], mats[2]]) { q.dispose(); q.userData.depth.dispose(); } this.rt = this.buf = this.im = null; this.publish(); }
   },
   publish() {
     const rule = u => { this.css.textContent = `.ico{background-image:url(${u})}`; }, plain = () => rule(this.cv.toDataURL('image/png'));
@@ -9050,7 +9100,7 @@ const Nature = {
             vec3 base=textureLod(uGround,uv,0.).rgb, tip=mix(uTuA,uTuB,r.y); base*=base;
             vec3 col=mix(mix(base,tip,uTw.w)*uTw.x,mix(base*uTw.y,tip,uTw.z),clamp(position.y*1.15,0.,1.))*(.88+.24*r.x); vW=vec3(w.x,h-.03,w.y)+p; vec3 v=normalize(cameraPosition-vW); float back=pow(max(dot(-v,uSunDir),0.),3.);
             vS=col*uSunCol*(clamp(uSunDir.y,.2,1.)*(.86+.34*gu*y)+back*1.15*y)*cloudAt(vW); vL=col*mix(uGndCol,uSkyCol,.8)*(.55+.5*y)*m.r; vec4 fg=fogAt(vW,uSunDir); vS*=1.-fg.a; vL=vL*(1.-fg.a)+fg.rgb*fg.a; vS1=(uSunVP*vec4(vW.x,vW.y+uShP.w,vW.z,1.)).xyz*.5+.5; vS2=(uFarVP*vec4(vW.x,vW.y+uFarP.w,vW.z,1.)).xyz*.5+.5; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-        fragmentShader: `varying vec3 vL,vS,vS1,vS2; ${GLSL_LIGHT.replace('vec3 bump(vec3 n', 'vec3 bump(vec3 vW, vec3 n')} void main(){ gl_FragColor=vec4(finish(vS*shadowTap(vS1,vS2)+vL),1.); }` });
+        fragmentShader: `varying vec3 vL,vS,vS1,vS2; ${GLSL_LIGHT.replace('vec3 tilt(vec3 n', 'vec3 tilt(vec3 vW, vec3 n').replace('return tilt(n', 'return tilt(n,n')} void main(){ gl_FragColor=vec4(finish(vS*shadowTap(vS1,vS2)+vL),1.); }` });
       const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = 7; o.matrixAutoUpdate = false; Gfx.scene.add(o); return o;
     };
     this.gNear = mk(true); this.gFar = mk(false); this.max = floor(74 * 74 * .785);

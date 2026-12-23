@@ -21,7 +21,7 @@ const Nature = {
             vec3 base=textureLod(uGround,uv,0.).rgb, tip=mix(uTuA,uTuB,r.y); base*=base;
             vec3 col=mix(mix(base,tip,uTw.w)*uTw.x,mix(base*uTw.y,tip,uTw.z),clamp(position.y*1.15,0.,1.))*(.88+.24*r.x); vW=vec3(w.x,h-.03,w.y)+p; vec3 v=normalize(cameraPosition-vW); float back=pow(max(dot(-v,uSunDir),0.),3.);
             vS=col*uSunCol*(clamp(uSunDir.y,.2,1.)*(.86+.34*gu*y)+back*1.15*y)*cloudAt(vW); vL=col*mix(uGndCol,uSkyCol,.8)*(.55+.5*y)*m.r; vec4 fg=fogAt(vW,uSunDir); vS*=1.-fg.a; vL=vL*(1.-fg.a)+fg.rgb*fg.a; vS1=(uSunVP*vec4(vW.x,vW.y+uShP.w,vW.z,1.)).xyz*.5+.5; vS2=(uFarVP*vec4(vW.x,vW.y+uFarP.w,vW.z,1.)).xyz*.5+.5; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-        fragmentShader: `varying vec3 vL,vS,vS1,vS2; ${GLSL_LIGHT.replace('vec3 bump(vec3 n', 'vec3 bump(vec3 vW, vec3 n')} void main(){ gl_FragColor=vec4(finish(vS*shadowTap(vS1,vS2)+vL),1.); }` });
+        fragmentShader: `varying vec3 vL,vS,vS1,vS2; ${GLSL_LIGHT.replace('vec3 tilt(vec3 n', 'vec3 tilt(vec3 vW, vec3 n').replace('return tilt(n', 'return tilt(n,n')} void main(){ gl_FragColor=vec4(finish(vS*shadowTap(vS1,vS2)+vL),1.); }` });
       const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = 7; o.matrixAutoUpdate = false; Gfx.scene.add(o); return o;
     };
     this.gNear = mk(true); this.gFar = mk(false); this.max = floor(74 * 74 * .785);

@@ -2,7 +2,7 @@
    CORE: math helpers, seeded random, noise
    --------------------------------------------------------------- */
 const PI = Math.PI, TAU = PI * 2, DEG = PI / 180;
-const { sin, cos, abs, min, max, floor, ceil, sqrt, exp, pow, atan2, hypot, round, sign } = Math;
+const { sin, cos, abs, min, max, floor, ceil, sqrt, exp, pow, atan2, round, sign } = Math, hypot = (x, y = 0, z = 0) => sqrt(x * x + y * y + z * z);   // Math.hypot is many times slower
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 const lerp = (a, b, t) => a + (b - a) * t;

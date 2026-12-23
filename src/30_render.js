@@ -151,11 +151,15 @@ function makeWeaveTex() {
   }
   return dataTex(d, S, S, { aniso: 4 });
 }
-/** Little V-shaped knit stitches for anything that used to be a sock. */
+/** Knitted stitches, six by six of them: rg = how steeply the yarn rises across and along, b = its height. */
 function makeKnitTex() {
-  const S = 128, n = 8, d = new Uint8Array(S * S * 4), R = makeRng(8);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = (x / S * n) % 1, v = y / S * n * .75, k = (v + abs(u - .5) * 1.25) % 1, a = abs(k - .5) * 2, edge = abs(u - .5) * 2; let h = (1 - a * a) * (1 - .55 * pow(edge, 6)) * (1 - .7 * pow(1 - edge, 9)); h = clamp01(h * .9 + (R() - .5) * .16 + .08); const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255 * h; d[i + 3] = 255; }
-  return dataTex(d, S, S, { aniso: 4 });
+  const S = 384, n = 6, H = new Float32Array(S * S), d = new Uint8Array(S * S * 4), R = makeRng(8), W = Float32Array.from({ length: n * n }, () => R() - .5), fuzz = tileNoise(61, 48);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const c = x / S * n, e = abs(c % 1 - .5) * 2, v = y / S * n + e * .6, row = floor(v), w = W[row % n * n + floor(c)], k = clamp01((v - row - .5) * (1 + w * .1) + .5), a = abs(k - .5) * 2, r = max(0, 1 - a * a), b = 1 - e;
+    H[y * S + x] = clamp01(.05 + pow(r, .75) * (1 - .55 * pow(e, 7)) * (1 - .75 * pow(b, 7)) * (.86 + w * .07 + .055 * sin((e * 2.4 + k * 1.3) * TAU)) + (fuzz(x / S, y / S) - .5) * .07);
+  }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x, q = i * 4, X = S / n / 2 / 16, l = y * S + (x + S - 1) % S, r = y * S + (x + 1) % S, u = ((y + S - 1) % S) * S + x, o = ((y + 1) % S) * S + x; d[q] = 255 * clamp01(.5 + (H[r] - H[l]) * X); d[q + 1] = 255 * clamp01(.5 + (H[o] - H[u]) * X); d[q + 2] = 255 * H[i]; d[q + 3] = 255; }
+  return dataTex(d, S, S, { aniso: 8 });
 }
 /** Smooth random values on a grid that repeats every n cells. */
 function tileNoise(seed, n) {
@@ -208,7 +212,7 @@ const MATS = {};
 function objMat(o = {}) {
   const bones = o.bones || 0, key = !bones && !o.fs ? 'm' + (o.fade ? 1 : 0) + (o.back ? 1 : 0) + (o.knit ? 1 : 0) : ''; if (key && MATS[key]) return MATS[key];
   const own = { uOpacity: { value: 1 } }, defs = { TINTMUL: '1.0' }; if (o.fade) defs.FADE = 1; if (o.knit) defs.KNIT = 1; if (o.back) defs.BACKDROP = 1;
-  if (bones) { defs.BONES = bones; own.uBones = { value: Array.from({ length: bones }, () => new THREE.Matrix4()) }; own.uBend = { value: new THREE.Vector4() }; own.uFlash = { value: 0 }; }
+  if (bones) { defs.BONES = bones; own.uBones = { value: Array.from({ length: bones }, () => new THREE.Matrix4()) }; own.uBend = { value: new THREE.Vector4() }; own.uFlash = { value: 0 }; if (o.knit) own.uLook = { value: new THREE.Vector2() }; }
   const head = bones ? VS_BONES : VS_INST, m = new THREE.ShaderMaterial({ defines: defs, uniforms: { ...DEF_ALL(), ...own }, vertexShader: head + VS_OBJ_MAIN, fragmentShader: FS_OBJ }), depth = () => new THREE.ShaderMaterial({ defines: bones ? { BONES: bones } : {}, uniforms: bones ? m.uniforms : { uSunVP: U.uSunVP }, vertexShader: head + VS_DEPTH_MAIN, fragmentShader: FS_DEPTH, side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 4 });
   m.userData.depth = bones ? depth() : MATS.depth || (MATS.depth = depth()); if (key) MATS[key] = m; return m;
 }

@@ -7,7 +7,7 @@ const _m1 = new THREE.Matrix4(), _q1 = new THREE.Quaternion(), _e1 = new THREE.E
     m material code (a MAT, or to .5 shiny, above .5 glowing), sm smooth normals (true, or 0..1 to soften the facets), a [anim type,y,z,phase], b bone, t spine */
 const MAT = { cloth: 0, wood: 1 / 255, plank: 2 / 255, fluff: 3 / 255, plain: 4 / 255, terry: 5 / 255 };
 class MB {
-  constructor() { this.P = []; this.N = []; this.C = []; this.X = []; this.M = new THREE.Matrix4(); this.st = []; this.d = {}; }
+  constructor() { this.P = []; this.N = []; this.C = []; this.X = []; this.K = null; this.M = new THREE.Matrix4(); this.st = []; this.d = {}; }
   push(p = [0, 0, 0], r = [0, 0, 0], s = 1) {
     this.st.push([this.M.clone(), this.d]);
     this.M.multiply(this.mat(p, r, s)); this.d = { ...this.d }; return this;
@@ -29,9 +29,10 @@ class MB {
       const nm = M.clone().invert().transpose().elements;
       WN = norms.map(v => { const x = nm[0] * v[0] + nm[4] * v[1] + nm[8] * v[2], y = nm[1] * v[0] + nm[5] * v[1] + nm[9] * v[2], z = nm[2] * v[0] + nm[6] * v[1] + nm[10] * v[2], l = hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
     }
-    const sm = o.sm === true ? 1 : +o.sm || 0;
+    const sm = o.sm === true ? 1 : +o.sm || 0, K = this.K, uv = K && o.uv, flat = [o.kx || 0, 0], kind = uv ? 1 : o.kind || 0;   // K: which way the knitting runs, for socks only
+    const near = (i, j) => abs(W[i][0] - W[j][0]) + abs(W[i][1] - W[j][1]) + abs(W[i][2] - W[j][2]) < 1e-5, { P, N, C: Col, X: An } = this, tf = typeof o.t === 'function' ? o.t : null, tri = [0, 0, 0];
     faces.forEach((f, fi) => {
-      if (det < 0) f = [...f].reverse();
+      const last = f.length - 1; if (det < 0) f = [...f].reverse();
       const A = W[f[0]], B = W[f[1]], C = W[f[2]];
       let nx = (B[1] - A[1]) * (C[2] - A[2]) - (B[2] - A[2]) * (C[1] - A[1]), ny = (B[2] - A[2]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[2] - A[2]), nz = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
       if (f.length > 3 && nx * nx + ny * ny + nz * nz < 1e-14) { const D = W[f[3]]; nx = (C[1] - A[1]) * (D[2] - A[2]) - (C[2] - A[2]) * (D[1] - A[1]); ny = (C[2] - A[2]) * (D[0] - A[0]) - (C[0] - A[0]) * (D[2] - A[2]); nz = (C[0] - A[0]) * (D[1] - A[1]) - (C[1] - A[1]) * (D[0] - A[0]); }
@@ -39,14 +40,12 @@ class MB {
       nx /= l; ny /= l; nz /= l;
       let col = o.c;
       if (typeof col === 'function') { const c = [0, 0, 0]; for (const i of f) { c[0] += verts[i][0]; c[1] += verts[i][1]; c[2] += verts[i][2]; } col = col([c[0] / f.length, c[1] / f.length, c[2] / f.length], [nx, ny, nz], fi); }
-      const mc = typeof o.m === 'function' ? o.m(fi) : o.m, t = o.t;
-      const near = (i, j) => abs(W[i][0] - W[j][0]) + abs(W[i][1] - W[j][1]) + abs(W[i][2] - W[j][2]) < 1e-5;
-      for (let k = 1; k < f.length - 1; k++) { if (near(f[0], f[k]) || near(f[k], f[k + 1]) || near(f[0], f[k + 1])) continue; for (const i of [f[0], f[k], f[k + 1]]) {
-        this.P.push(W[i][0], W[i][1], W[i][2]);
-        if (WN) { const w = WN[i], X = lerp(nx, w[0], sm), Y = lerp(ny, w[1], sm), Z = lerp(nz, w[2], sm), q = 1 / (hypot(X, Y, Z) || 1); this.N.push(X * q, Y * q, Z * q); } else this.N.push(nx, ny, nz);
-        this.C.push(col >> 16 & 255, col >> 8 & 255, col & 255, round(mc * 255));
-        if (o.a) this.X.push(o.a[0], o.a[1], o.a[2], o.a[3]);
-        else this.X.push(0, o.b, typeof t === 'function' ? t(verts[i], i) : t, 0);
+      const mc = round((typeof o.m === 'function' ? o.m(fi) : o.m) * 255), cr = col >> 16 & 255, cg = col >> 8 & 255, cb = col & 255;
+      for (let k = 1; k < last; k++) { if (near(f[0], f[k]) || near(f[k], f[k + 1]) || near(f[0], f[k + 1])) continue; tri[1] = k; tri[2] = k + 1; for (let c = 0; c < 3; c++) { const q = tri[c], i = f[q], v = W[i];
+        if (K) { const u = uv ? uv(fi, det < 0 ? last - q : q) : flat; K.push(u[0], u[1], kind); } P.push(v[0], v[1], v[2]);
+        if (WN) { const w = WN[i], X = nx + (w[0] - nx) * sm, Y = ny + (w[1] - ny) * sm, Z = nz + (w[2] - nz) * sm, e = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); N.push(X * e, Y * e, Z * e); } else N.push(nx, ny, nz);
+        Col.push(cr, cg, cb, mc);
+        if (o.a) An.push(o.a[0], o.a[1], o.a[2], o.a[3]); else An.push(0, o.b, tf ? tf(verts[i], i) : o.t, 0);
       } }
     });
     return this;
@@ -99,6 +98,7 @@ class MB {
       const l = prof.length - 1;
       if (prof[l][0] > .001) { V.push([0, prof[l][1], 0]); Nn.push([0, 1, 0]); const c = V.length - 1; for (let i = 0; i < seg; i++) F.push([c, l * seg + (i + 1) % seg, l * seg + i]); }
     }
+    if (this.K && !o.uv) { const L = [0], R = prof.length - 1, n = max(4, round(TAU * max(...prof.map(p => p[0])) * (Array.isArray(o.s) ? o.s[0] : o.s || 1) / COL)); for (let j = 1; j <= R; j++) L.push(L[j - 1] + hypot(prof[j][0] - prof[j - 1][0], prof[j][1] - prof[j - 1][1]) / ROW); o = { ...o, uv: (fi, k) => { const j = fi / seg | 0, i = fi % seg; if (j >= R) return k ? [(i + (k === (prof[0][0] > .001 && j === R && !o.open ? 1 : 2) ? 0 : 1)) / seg * n, j === R && prof[0][0] > .001 ? 0 : L[R]] : [(i + .5) / seg * n, j === R && prof[0][0] > .001 ? -prof[0][0] / ROW : L[R] + prof[R][0] / ROW]; const a = j + (k === 1 || k === 2 ? 1 : 0); return [(prof[a][0] < .002 ? i + .5 : i + (k > 1 ? 1 : 0)) / seg * n, L[a]]; } }; }
     return this.add(V, F, o, Nn);
   }
   cyl(r0, r1, h, seg, o = {}) {
@@ -116,6 +116,7 @@ class MB {
       F = G;
     }
     const R = o.bump ? makeRng(o.seed || 7) : null, Nn = V.map(v => [...v]);
+    if (this.K && !o.uv && !o.kind && det > 1) { const S = Array.isArray(o.s) ? o.s : [o.s || 1, o.s || 1, o.s || 1], n = max(4, round(TAU * r * (S[0] + S[2]) / 2 / COL)), U = Nn, G = F, h = r * (S[1] + (S[0] + S[2]) / 2) / 2 / ROW; o = { ...o, uv: (fi, k) => { const f = G[fi], c = atan2(U[f[0]][2] + U[f[1]][2] + U[f[2]][2], U[f[0]][0] + U[f[1]][0] + U[f[2]][0]), v = U[f[k]]; return [(hypot(v[0], v[2]) < 1e-4 ? c : c + wrapAng(atan2(v[2], v[0]) - c)) / TAU * n, Math.asin(clamp(v[1], -1, 1)) * h]; } }; }
     V = V.map(v => { const k = r * (R ? 1 + (R() - .5) * o.bump : 1); return [v[0] * k, v[1] * k, v[2] * k]; });
     return this.add(V, F, o, Nn);
   }
@@ -171,6 +172,7 @@ class MB {
     g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(this.C), 4, true));
     if (kind === 'inst') g.setAttribute('aAnim', new THREE.BufferAttribute(new Float32Array(X), 4));
     else { const B = new Float32Array(n * 2); for (let i = 0; i < n; i++) { B[i * 2] = X[i * 4 + 1]; B[i * 2 + 1] = X[i * 4 + 2]; } g.setAttribute('aBone', new THREE.BufferAttribute(B, 2)); }
+    if (this.K) g.setAttribute('aKnit', new THREE.BufferAttribute(new Float32Array(this.K), 3));
     g.boundingSphere = new THREE.Sphere(V3(), 1e5);
     g.userData.tris = n / 3;
     return g;

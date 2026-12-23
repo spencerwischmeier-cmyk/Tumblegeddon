@@ -46,26 +46,26 @@ const Icons = {
     for (const k in HEROES) L.push(['h_' + k, () => Hero.geo(k), { yaw: .45, head: 1, ...ICON_AT['h_' + k] }]);
     L.push(['u_coin', () => WeaponGeo.coin(), { yaw: .5 }], ['u_foe', () => EnemyGeo.bunny(0, 0), { yaw: .3 }], ['b_press', () => BossGeo.press(), { yaw: .75 }], ['b_mother', () => BossGeo.mother(), { yaw: .5 }], ['b_agitator', () => BossGeo.agitator(), { yaw: .4 }]);
     L.forEach((q, i) => { this.at[q[0]] = i; }); this.todo = L; this.done = 0; this.cv = document.createElement('canvas'); this.cv.width = this.N * this.C; this.cv.height = this.N * this.R;
-    this.css = document.createElement('style'); document.head.append(this.css); if (TEST && TEST.manual) this.finish(); else { const step = () => { if (this.todo) { if (Game.state === 'menu') this.row(); setTimeout(step, 60); } }; setTimeout(step, 500); }
+    this.css = document.createElement('style'); document.head.append(this.css); if (TEST && TEST.manual) this.finish(); else { const step = () => { if (this.todo) { if (Game.state === 'menu') { const q = this.todo.slice(this.done, this.done + this.C).find(q => q[2] && q[2].head && !Hero.geos[q[0].slice(2)]); if (q) q[1](); else this.row(); } setTimeout(step, 60); } }; setTimeout(step, 500); }   // socks take a moment to knit: one at a time
   },
   finish() { while (this.todo) this.row(); },
   /** Photograph the next row of models. */
   row() {
-    const N = this.N, r = Gfx.r, W = N * this.C, rt = this.rt || (this.rt = new THREE.WebGLRenderTarget(W, N, { samples: 4 })), cam = this.cam || (this.cam = new THREE.PerspectiveCamera(26, 1, .1, 60)), mats = this.mats || (this.mats = [objMat(), objMat({ bones: HB.N })]), from = this.done, list = this.todo.slice(from, from + this.C);
+    const N = this.N, r = Gfx.r, W = N * this.C, rt = this.rt || (this.rt = new THREE.WebGLRenderTarget(W, N, { samples: 4 })), cam = this.cam || (this.cam = new THREE.PerspectiveCamera(26, 1, .1, 60)), mats = this.mats || (this.mats = [objMat(), objMat({ bones: HB.N }), objMat({ bones: HB.N, knit: 1 })]), from = this.done, list = this.todo.slice(from, from + this.C);
     const V = ['uFog', 'uCloud', 'uSunDir', 'uSunCol', 'uSkyCol', 'uGndCol', 'uGrade', 'uTint', 'uShade', 'uGlow', 'uShP', 'uFarP'], keep = V.map(k => U[k].value.clone()), kd = [U.uDirect.value, U.uDetail.value, U.uGround.value];
     U.uFog.value.x = 0; U.uCloud.value.x = 0; U.uShP.value.x = 0; U.uFarP.value.y = 0; U.uDirect.value = 1; U.uDetail.value = 2; U.uGround.value = null; U.uShade.value.set(0, 0, 0); U.uGlow.value.set(1, 1, 1); U.uSunDir.value.set(.45, .75, .6).normalize(); U.uSunCol.value.set(1.55, 1.48, 1.36); U.uSkyCol.value.set(.5, .55, .7); U.uGndCol.value.set(.8, .68, .76); U.uGrade.value.set(1.14, 1.08, 1, 0); U.uTint.value.set(1, 1, 1);
     rt.scissorTest = true; const old = r.autoClear; r.autoClear = false;
     list.forEach(([, make, o = {}], i) => {
       let g = make(), me; const bones = !!g.attributes.aBone, sc = new THREE.Scene(), own = !bones;
-      if (bones) { me = new THREE.Mesh(g, mats[1]); me.rotation.set(0, o.yaw ?? .5, 0); me.updateMatrixWorld(); for (const b of mats[1].uniforms.uBones.value) b.identity(); if (o.head) mats[1].uniforms.uBones.value[HB.lid].makeScale(.001, .001, .001); mats[1].uniforms.uBend.value.set(0, 0, 0, 0); }
+      if (bones) { const mt = mats[o.head ? 2 : 1], u = mt.uniforms; me = new THREE.Mesh(g, mt); me.rotation.set(0, o.yaw ?? .5, 0); me.updateMatrixWorld(); for (const b of u.uBones.value) b.identity(); if (o.head) u.uBones.value[HB.lid].makeScale(.001, .001, .001); u.uBend.value.set(0, 0, 0, 0); }
       else { const a = new THREE.InstancedInterleavedBuffer(new Float32Array([0, 0, 0, o.yaw ?? .45, 1, 1, 1, o.pitch ?? .12, 0xffffff, 0, 0, 0]), 12, 1); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(a, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(a, 4, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(a, 4, 8)); g.instanceCount = 1; me = new THREE.Mesh(g, mats[0]); }
       me.frustumCulled = false; sc.add(me); const p = g.attributes.position.array, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let q = 0; q < p.length; q += 3) for (let k = 0; k < 3; k++) { lo[k] = min(lo[k], p[q + k]); hi[k] = max(hi[k], p[q + k]); }
       const q = o.head ? { y: 1.62 + (o.up || 0), r: .82 * (o.z || 1) } : { y: (lo[1] + hi[1]) / 2, r: max(hi[1] - lo[1], hypot(hi[0] - lo[0], hi[2] - lo[2]) * .82) * .56 * (o.z || 1) }, d = q.r / Math.tan(13 * DEG) * 1.02; cam.position.set(0, q.y + d * .2, d); cam.near = d * .2; cam.far = d * 3; cam.updateProjectionMatrix(); cam.lookAt(0, q.y, 0); cam.updateMatrixWorld();
-      rt.viewport.set(i * N, 0, N, N); rt.scissor.set(i * N, 0, N, N); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, cam); if (own || !o.head) g.dispose();
+      rt.viewport.set(i * N, 0, N, N); rt.scissor.set(i * N, 0, N, N); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, cam); if (g !== Hero.mesh.geometry) g.dispose();
     });
     const buf = this.buf || (this.buf = new Uint8Array(W * N * 4)), cx = this.cv.getContext('2d'), im = this.im || (this.im = cx.createImageData(W, N)); r.readRenderTargetPixels(rt, 0, 0, W, N, buf); for (let y = 0; y < N; y++) im.data.set(buf.subarray((N - 1 - y) * W * 4, (N - y) * W * 4), y * W * 4); cx.putImageData(im, 0, from / this.C * N);
     r.setRenderTarget(null); r.setClearColor(0x88bbee, 1); r.autoClear = old; V.forEach((k, i) => U[k].value.copy(keep[i])); [U.uDirect.value, U.uDetail.value, U.uGround.value] = kd;
-    this.done += this.C; if (this.done >= this.todo.length) { this.todo = null; rt.dispose(); mats[1].dispose(); mats[1].userData.depth.dispose(); this.rt = this.buf = this.im = null; this.publish(); }
+    this.done += this.C; if (this.done >= this.todo.length) { this.todo = null; rt.dispose(); for (const q of [mats[1], mats[2]]) { q.dispose(); q.userData.depth.dispose(); } this.rt = this.buf = this.im = null; this.publish(); }
   },
   publish() {
     const rule = u => { this.css.textContent = `.ico{background-image:url(${u})}`; }, plain = () => rule(this.cv.toDataURL('image/png'));
