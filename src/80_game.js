@@ -114,4 +114,10 @@ const _dv = V3();
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Resume.save(); if (Snd.c) Snd.c.suspend().catch(() => {}); } else { Clock.last = performance.now(); if (Snd.c) Snd.c.resume().catch(() => {}); } });
 if (TEST) window.__G = { Resume, Awake, DEALS, Nature, Game, P, T, Cam, Gfx, Input, Hero, U, Clock, S, LEVELS, World, THREE, EnemyGeo, WeaponGeo, PropGeo, BossGeo, objMat, Pool, E, Grid, Run, Arms, Shots, Drops, Items, Upgrades, Director, Boss, Bullets, Combat, Fx, UI, Save, Quality, Icons, Snd, Music, SFX, Sfx, FI, FOES, WID, PID, IID, ITEMS, WEAPONS, HEROES, makeWeapon, Pad, Look, Sky, IconGeo: Object.fromEntries(Object.keys(IconGeo).map(k => [k, () => IconGeo[k]().geo()])), HeroGeo: Object.fromEntries(Object.keys(HERO_LOOK).map(k => [k, () => heroGeo(k)])) };
-Game.boot().then(() => { if (!TEST || !TEST.manual) requestAnimationFrame(t => { Clock.last = t; Game.frame(t); }); });
+Game.boot().then(() => { if (!TEST || !TEST.manual) requestAnimationFrame(t => { Clock.last = t; Game.frame(t); }); }).catch(e => {
+  // Say what is wrong instead of leaving a loading bar that never fills.
+  let gl = false; try { gl = !!document.createElement('canvas').getContext('webgl2'); } catch (_) { /* no 3D here */ }
+  const [h, l] = gl ? ['The game could not start', ['Reload the page.', 'If it happens again, try another browser.']] : PC ? ['This browser has its 3D graphics turned off', ['In Chrome or Edge, open Settings, then System.', 'Turn on graphics acceleration, then restart the browser.', 'Still stuck? Update your graphics driver, or try another browser.']] : ['This browser cannot draw 3D graphics', ['Update your phone and its browser.', 'Or open the game in Safari or Chrome.']];
+  $('load').style.display = 'none'; $('loadmsg').outerHTML = `<div class="lab ckc" id="loadmsg" style="max-width:440px;text-align:left"><b>${h}</b><ol>${l.map(x => `<li>${x}</li>`).join('')}</ol><button class="btn sm" style="margin-top:8px">Try again</button></div>`;
+  $('loadmsg').querySelector('button').addEventListener('click', () => location.reload()); console.error(e);
+});
