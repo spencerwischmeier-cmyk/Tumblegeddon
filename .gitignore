@@ -1,3 +1,7 @@
 node_modules/
 build/
 shots/
+audio/music/
+audio/raw/
+audio/out/
+__pycache__/

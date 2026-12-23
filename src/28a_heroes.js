@@ -111,7 +111,7 @@ function heroGeo(id) {
 
 /** The hero on screen: one mesh, posed every frame from the player's motion. */
 const Hero = {
-  mesh: null, geos: {}, ph: 0, bx: 0, bz: 0, vbx: 0, vbz: 0, sq: 0, vsq: 0, lean: 0, roll: 0, slideK: 0, airK: 0, jaw: 0, jawT: 0, blink: 3, flash: 0, look: 0, spin: 0, pvx: 0, pvz: 0, tumble: 0, dead: 0, wave: 0,
+  mesh: null, geos: {}, ph: 0, bx: 0, bz: 0, vbx: 0, vbz: 0, sq: 0, vsq: 0, lean: 0, roll: 0, slideK: 0, airK: 0, jaw: 0, jawT: 0, blink: 3, flash: 0, look: 0, spin: 0, pvx: 0, pvz: 0, tumble: 0, dead: 0, wave: 0, foot: 0,
   init() {
     this.mat = objMat({ bones: HB.N, knit: 1 });
     this.mesh = new THREE.Mesh(this.geo('tubbs'), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 0; this.mesh.userData.cast = true;
@@ -137,6 +137,7 @@ const Hero = {
   update(dt) {
     const spd = hypot(P.vx, P.vz), run = clamp01(spd / 7) * (P.ground ? 1 : 0), t = Clock.t;
     this.ph += dt * (3.2 + spd * 1.32) * (run > .05 ? 1 : 0);
+    { const f = floor(this.ph / PI); if (f !== this.foot) { this.foot = f; if (run > .4 && !P.slide && Game.state === 'play') Sfx.play('step', .55 + .45 * clamp01(spd / 14)); } }
     this.slideK = damp(this.slideK, P.slide ? 1 : 0, 13, dt); this.airK = damp(this.airK, P.ground ? 0 : 1, 11, dt);
     // springy floppy body: leans against acceleration
     const ax = (P.vx - this.pvx) / max(dt, .004), az = (P.vz - this.pvz) / max(dt, .004); this.pvx = P.vx; this.pvz = P.vz;

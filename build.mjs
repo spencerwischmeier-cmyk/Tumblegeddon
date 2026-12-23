@@ -12,13 +12,15 @@ const put = (tag, body) => { if (!html.includes(tag)) throw new Error('missing '
 const b64 = f => fs.readFileSync(f).toString('base64');
 const fonts = `@font-face{font-family:"Titan One";src:url(data:font/woff2;base64,${b64('node_modules/@fontsource/titan-one/files/titan-one-latin-400-normal.woff2')}) format("woff2");font-weight:400}\n@font-face{font-family:Fredoka;src:url(data:font/woff2;base64,${b64('node_modules/@fontsource/fredoka/files/fredoka-latin-600-normal.woff2')}) format("woff2");font-weight:500 700}`;
 put('/*FONTS*/', fonts); put('/*CSS*/', css); put('/*THREE*/', three); put('/*GAME*/', js);
-fs.writeFileSync('build/game.html', html);
+// the recordings: fresh from tools/audio.py, or the ones already in the last site build
+const audio = new Map(fs.readFileSync('src/09_audio_data.js', 'utf8').match(/[\w-]+\.(?:webms?|mp3s?)/g).map(f => [f, fs.readFileSync((fs.existsSync('audio/out/' + f) ? 'audio/out/' : 'site/audio/') + f)])), putAudio = d => { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); for (const [f, b] of audio) fs.writeFileSync(d + '/' + f, b); };
+fs.writeFileSync('build/game.html', html); putAudio('build/audio');
 console.log('built', (html.length/1024).toFixed(0)+'KB', 'game code', (js.length/1024).toFixed(0)+'KB', js.split('\n').length+' lines');
 
 /* ---------- the version for its own web address: installable, shareable, works offline ---------- */
 if (fs.existsSync('art/share-final.png')) {
   const url = (process.argv[2] || process.env.SITE_URL || '').replace(/\/?$/, '/'), abs = f => (url === '/' ? '' : url) + f, about = 'One lost sock against ten minutes of angry laundry. A fast, silly 3D survivor game you play free in your browser, on phone or PC, by touch, keyboard or controller.';
-  fs.rmSync('site', { recursive: true, force: true }); for (const d of ['site/icons', 'site/shots']) fs.mkdirSync(d, { recursive: true });
+  fs.rmSync('site', { recursive: true, force: true }); for (const d of ['site/icons', 'site/shots']) fs.mkdirSync(d, { recursive: true }); putAudio('site/audio');
   execFileSync('python3', ['tools/images.py']);
   const head = `<meta name="description" content="${about}">
 <link rel="manifest" href="manifest.webmanifest">
@@ -43,6 +45,6 @@ ${url === '/' ? '' : `<meta property="og:url" content="${url}">\n<link rel="cano
   let web = swap(html, 'const SITE = false;', 'const SITE = true;'); web = swap(web, '<meta name="theme-color"', head + '<meta name="theme-color"'); web = web.replace(/<meta name="claude:search"[^>]*>\n/, ''); web = swap(web, '<html lang="en">', '<!-- Uses three.js (MIT) and the fonts Titan One and Fredoka (SIL Open Font License). Full notices in licenses.txt -->\n<html lang="en">');
   const man = JSON.stringify(JSON.parse(fs.readFileSync('src/site/manifest.json', 'utf8')), null, 2); fs.writeFileSync('site/index.html', web); fs.writeFileSync('site/manifest.webmanifest', man);
   const h = crypto.createHash('sha256').update(web).update(man); for (const f of fs.readdirSync('site/icons').sort()) h.update(fs.readFileSync('site/icons/' + f)); const ver = h.digest('hex').slice(0, 10); fs.writeFileSync('site/sw.js', fs.readFileSync('src/site/sw.js', 'utf8').replace('__VERSION__', ver));
-  const lic = (n, f) => `${n}\n${'='.repeat(n.length)}\n\n${fs.readFileSync(f, 'utf8').trim()}\n`; fs.writeFileSync('site/licenses.txt', ['Tumblegeddon is built with the following open source work.\n', lic('three.js', 'node_modules/three/LICENSE'), lic('Titan One', 'node_modules/@fontsource/titan-one/LICENSE'), lic('Fredoka', 'node_modules/@fontsource/fredoka/LICENSE')].join('\n\n'));
+  const lic = (n, f) => `${n}\n${'='.repeat(n.length)}\n\n${fs.readFileSync(f, 'utf8').trim()}\n`; fs.writeFileSync('site/licenses.txt', ['Tumblegeddon is built with the following open source work.\n', lic('three.js', 'node_modules/three/LICENSE'), lic('Titan One', 'node_modules/@fontsource/titan-one/LICENSE'), lic('Fredoka', 'node_modules/@fontsource/fredoka/LICENSE'), 'Music and sound effects\n=======================\n\nMade for Tumblegeddon with ElevenLabs Music and ElevenLabs Sound Effects.\n'].join('\n\n'));
   console.log('site', ver, url === '/' ? '(no address yet)' : url, fs.readdirSync('site').join(' '));
 }

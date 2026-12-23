@@ -1,7 +1,7 @@
 // Draws the app icon and the link preview from the game's own models.
 import { open } from '../test/lib.mjs'; import fs from 'fs';
 const save = (f, u) => fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64'));
-{ // ---------- icon: Tubbs, mouth open, on a sunburst patch ----------
+if (process.argv[2] !== 'share') { // ---------- icon: Tubbs, mouth open, on a sunburst patch ----------
   const { browser, page, errs } = await open({ w: 600, h: 600 }); await page.waitForFunction(() => window.__G && __G.Game.state === 'menu', null, { timeout: 25000 });
   const out = await page.evaluate(() => {
     const { Gfx, U, Hero, objMat, THREE, Quality } = __G, N = 1024, r = Gfx.r; Quality.apply(3); const HB = window.__HB, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4 }), cam = new THREE.PerspectiveCamera(24, 1, .1, 60), buf = new Uint8Array(N * N * 4);
@@ -34,5 +34,5 @@ const save = (f, u) => fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64'
     c.clearViewOffset(); c.fov = 42; c.position.set(bx + f[0] * 5.6 + r[0] * -.3, gy + 1.15, bz + f[1] * 5.6 + r[1] * -.3); c.lookAt(bx + r[0] * -1.62, gy + 2.12, bz + r[1] * -1.62); c.updateProjectionMatrix(); c.updateMatrixWorld(); Gfx.aim(); Nature.update(); Gfx.render(); Gfx.render();
     for (const id of ['hud', 'touch', 'btnJump', 'btnSlide', 'prompts', 'toast', 'hint', 'hurt', 'low', 'speed']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; } const l = document.createElement('div'); l.innerHTML = '<div class="logo" style="font-size:128px;-webkit-text-stroke-width:22px"><span>Tumble</span><span>geddon</span></div><p style="margin:16px 0 0;font:600 33px/1.2 Fredoka;color:#fff;-webkit-text-stroke:9px #2b1b3d;paint-order:stroke fill;text-align:center">One lost sock. Ten angry minutes.</p>'; l.id = 'menuX'; l.style.cssText = 'position:absolute;left:44px;top:96px;width:610px;text-align:center'; document.getElementById('app').appendChild(l);
   });
-  await page.waitForTimeout(500); await page.screenshot({ path: 'art/share.png' }); console.log(errs.filter(e => !/ReadPixels/.test(e)).join('\n').slice(0, 800) || 'share ok'); await browser.close();
+  await page.waitForTimeout(500); await page.screenshot({ path: process.env.OUT || 'art/share.png' }); console.log(errs.filter(e => !/ReadPixels/.test(e)).join('\n').slice(0, 800) || 'share ok'); await browser.close();
 }

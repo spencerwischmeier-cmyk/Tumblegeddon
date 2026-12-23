@@ -88,10 +88,10 @@ const E = {
         }
         case 'shoot': {
           this.ph[i] += dt * 7; const want = 11, k = d > want + 2 ? 1 : d < want - 2 ? -.8 : 0, w = (i & 1 ? 1 : -1) * .5; mvx = (wx * k - wz * w) * sp; mvz = (wz * k + wx * w) * sp;
-          this.tm[i] -= dt; if (this.tm[i] <= 0 && d < 22) { this.tm[i] = rnd(3, 4.6); this.sq[i] = .3; Bullets.fire(this.x[i], this.y[i] + 1.1 * this.sz[i], this.z[i], wx, wz, 10.5, this.dmg[i]); Sfx.play('pew', .5); } break;
+          this.tm[i] -= dt; if (this.tm[i] <= 0 && d < 22) { this.tm[i] = rnd(3, 4.6); this.sq[i] = .3; Bullets.fire(this.x[i], this.y[i] + 1.1 * this.sz[i], this.z[i], wx, wz, 10.5, this.dmg[i]); Sfx.at('pew', this.x[i], this.z[i], .5); } break;
         }
         case 'bomb':
-          if (this.md[i] === 0) { this.ph[i] += dt * sp * 2.6; mvx = wx * sp; mvz = wz * sp; if (d < 2.6 && abs(py - this.y[i]) < 3) { this.md[i] = 1; this.tm[i] = .75; Sfx.play('fuse', .6); } }
+          if (this.md[i] === 0) { this.ph[i] += dt * sp * 2.6; mvx = wx * sp; mvz = wz * sp; if (d < 2.6 && abs(py - this.y[i]) < 3) { this.md[i] = 1; this.tm[i] = .75; Sfx.at('fuse', this.x[i], this.z[i], .6); } }
           else { this.tm[i] -= dt; this.fl[i] = sin(this.tm[i] * 38) > 0 ? .8 : 0; this.sq[i] = .25 + sin(this.tm[i] * 30) * .12; Fx.mark(1, this.x[i], this.z[i], 3.7 * this.sz[i], 0xff3355, .8, 1 - this.tm[i] / .75); if (this.tm[i] <= 0) { this.explode(i, 3.7 * this.sz[i], this.dmg[i]); continue; } }
           break;
       }
@@ -132,7 +132,7 @@ const E = {
 
   explode(i, r, dmg) {
     const x = this.x[i], y = this.y[i], z = this.z[i]; this.release(i); Fx.boom(x, y, z, r, 0xff86b3); for (let k = 0; k < 6 * Quality.fx; k++) Fx.puff(x, y + .5, z, rnd(-6, 6), rnd(1, 5), rnd(-6, 6), 0xe9fbff, .2, rnd(.3, .6), .8, .8, 1, .3);
-    Sfx.play('boom', .8); if (hypot(P.x - x, P.z - z) < r + .3 && abs(P.y - y) < 3.4) Combat.hurt(dmg, x - P.x, z - P.z, -1, 'Soap Bomb');
+    Sfx.at('boom', x, z, .8); if (hypot(P.x - x, P.z - z) < r + .3 && abs(P.y - y) < 3.4) Combat.hurt(dmg, x - P.x, z - P.z, -1, 'Soap Bomb');
     const n = Grid.circle(x, z, r); for (let k = 0; k < n; k++) Combat.hit(Grid.out[k], dmg * 2.2, -1, (this.x[Grid.out[k]] - x) * 3, (this.z[Grid.out[k]] - z) * 3, { noCrit: 1 });
   },
   kill(i, kx, kz, src) {
@@ -141,7 +141,7 @@ const E = {
     Fx.fluff(x, y + this.h[i] * .5, z, f.c[1], 3, this.r[i] * 1.5); Fx.burst(x, y + this.h[i] * .5, z, f.c, 4, 6, .9 * this.sz[i]);
     Run.kills++; Drops.from(i, f, el); Items.onKill(i, x, y, z);
     if (f.split) for (let k = 0; k < 2 + el * 2; k++) { const a = rnd(TAU), j = this.spawn(FI.drip, x + cos(a) * .6, z + sin(a) * .6, { instant: 1, y, bleach: this.bl[i] }); if (j >= 0) { this.kx[j] = cos(a) * 7; this.kz[j] = sin(a) * 7; this.vy[j] = 5; this.air[j] = 1; } }
-    Sfx.play(el ? 'killBig' : 'kill', .6); if (el) { Fx.boom(x, y, z, 3, 0xffd23f); Cam.addShake(.25); Game.hitStop(.05); }
+    Sfx.at(el ? 'killBig' : Math.random() < .15 ? 'squish' : 'kill', x, z, .6); if (el) { Fx.boom(x, y, z, 3, 0xffd23f); Cam.addShake(.25); Game.hitStop(.05); }
   },
   /** Beaten foes go flying before they pop. */
   dying(i, dt) {

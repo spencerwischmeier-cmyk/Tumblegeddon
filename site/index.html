@@ -4771,37 +4771,104 @@ const Save = {
   fromCode(s) { try { const d = JSON.parse(decodeURIComponent(escape(atob(s.trim().replace(/^TG1\./, ''))))); if (d.v !== 1) return false; const rev = max(this.data.rev, d.rev | 0) + 1; this.data = this.merge(d); this.data.rev = rev; this.write(); return true; } catch (_) { return false; } }
 };
 
+/* Written by tools/audio.py: where every recorded sound and tune sits. */
+const AUDIO = {pre:0.045,probe:"GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAANzEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggEwTbuMU6uEHFO7a1OsggNd7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRMYXZmV0GETGF2ZkSJiEBbAAAAAAAAFlSua+WuAQAAAAAAAFzXgQFzxYgAAAAAAAAAAZyBACK1nIN1bmSIgQCGhkFfT1BVU1aqg2MuoFa7hATEtACDgQLhkZ+BAbWIQOdwAAAAAABiZIEgY6KTT3B1c0hlYWQBATgBgLsAAAAAABJUw2fRc3POY8CLY8WIAAAAAAAAAAFnyJlFo4dFTkNPREVSRIeMTGF2YyBsaWJvcHVzZ8ihRaOIRFVSQVRJT05Eh5MwMDowMDowMC4xMDgwMDAwMDAAH0O2dUHR54EAo+GBAACAeIM/LVaj4dgAAAhPh36fyFaZxGDY1fqAPGQoLdrH4oHTWAbYcs1RDM2YS5C08I4e9JeU7ZPRHhwvSXR71mTHKy1oRTbbnlpJu91GPzZLTpJI3bE4svPbNIDY9Yxco8SBABWAeKwxl0GOwVnX8xecLPcN6rWoMNrYuK0QF57MkKvy8FsTyh/hC0YFJCssjONbSB8D2ShpUFpOqh6HWenYuSaQVqPGgQApgHihQuwQWdJm0y7O4QznktCZ44oBWcmdRd71gK0em9E+P4Mftx4IcgJOWRQaLsNqdYclb1RzObMiWskydLqyToPNWqPQgQA9gHihQuwQWdJhPOcLoT59HXNBPyiIY7CnHpu4sne1lfcBVX3lix70ha81xbEmbDswRMKqJhYo83ZY0Crf3pAmrXJ7Enk2YFjX6tLxLQSjyIEAUYB4oULsCbQgCP/57g0xJydQHzqVg4Q1ZeB1F1nCoSRCP0dOB+p/TvN5yt39p78J2Jbooq6zViQpJDAxh1qErh3kovbICaC/obaBAGUAeAZDmIZQ+sdv4SlOjJkHb/FcCocFve/neJbrGNmnhe1SsUKNYtJm+Wl1sy4BU8WULlx1ooQAzf5gHFO7a5G7j7OBALeK94EB8YIBhvCBAw==",sfx:{f:["sfx-a24a7ad4.webm","sfx-dc0bc308.mp3"],
+  at:{jump:[[0.12,0.32,0.201],[0.49,0.34,0.269]],land:[[0.88,0.182,0.539],[1.1117,0.121,0.63]],slide:[[1.2828,0.576,0.213]],step:[[1.9092,0.16,0.05],[2.1192,0.16,0.096],[2.3292,0.16,0.064]],hit:[[2.5392,0.16,0.486],[2.7492,0.16,0.618],[2.9592,0.16,0.649]],crit:[[3.1692,0.09,1.04],[3.3096,0.085,1.151]],kill:[[3.4442,0.054,0.96],[3.5485,0.067,0.994],[3.6652,0.052,0.994],[3.767,0.054,0.928]],squish:[[3.8709,0.271,0.334],[4.1922,0.316,0.323]],killBig:[[4.5577,0.67,0.518],[5.2779,0.7,0.613]],bowl:[[6.0279,0.118,0.918],[6.1962,0.17,0.698]],strike:[[6.4163,0.7,0.787]],cheer:[[7.1663,1.05,0.274],[8.2663,1.05,0.322]],boing:[[9.3663,0.7,0.685],[10.1163,0.7,0.711]],quack:[[10.8663,0.189,0.408],[11.1054,0.14,0.524]],needle:[[11.2951,0.3,0.738],[11.6451,0.22,0.941]],zap:[[11.9151,0.226,0.693],[12.1908,0.234,0.748]],toss:[[12.4744,0.146,0.426]],whoosh:[[12.6709,0.4,0.591]],steam:[[13.1209,0.502,0.588]],roll:[[13.6731,1.1,0.439]],squeak:[[14.8231,0.153,0.512],[15.0261,0.177,0.415]],catch:[[15.2534,0.16,0.825]],boom:[[15.4634,0.85,0.6],[16.3634,0.95,0.577]],pop:[[17.3634,0.4,0.37],[17.8134,0.4,0.385]],pew:[[18.2634,0.109,0.696],[18.4222,0.16,0.549]],fuse:[[18.6321,0.567,0.358]],splat:[[19.2493,0.278,0.739]],ouch:[[19.5774,0.254,1.055],[19.881,0.228,1.061]],block:[[20.1585,0.53,0.91]],coin:[[20.7385,0.277,0.941],[21.0659,0.26,0.941]],xp:[[21.3759,0.3,0.094]],heal:[[21.7259,0.993,0.317]],vac:[[22.7689,0.91,0.787]],gong:[[23.7289,1.7,0.695]],turbo:[[25.4789,0.95,0.44]],chest:[[26.4789,1.62,1.054]],nope:[[28.1489,0.5,0.586]],level:[[28.6989,1.75,0.665],[30.4989,1.5,0.646]],card:[[32.0489,0.082,0.7]],rare:[[32.1805,1.3,0.604]],shrine:[[33.5305,1.4,0.464]],portal:[[34.9805,1.617,0.392]],horn:[[36.6477,1.8,0.841],[38.4977,1.4,0.777]],slam:[[39.9477,0.8,0.641]],dash:[[40.7977,0.48,0.328]],jumpBig:[[41.3272,0.8,0.378]],brood:[[42.1773,0.693,0.619]],bossDie:[[42.9205,1.75,0.939]],alarm:[[44.7205,0.75,0.512]],final:[[45.5205,3.52,0.856]],disco:[[49.0905,1.263,0.337]],revive:[[50.4031,0.917,0.415]],win:[[51.3697,4.1,0.79]],over:[[55.5197,5.486,0.586]],prize:[[61.0553,3.596,0.307]],click:[[64.7008,0.157,0.578]],back:[[64.9074,0.2,0.245]],tick:[[65.1574,0.116,0.441]],zip:[[65.3233,0.461,0.219]],buy:[[65.8344,1.1,0.642]],die:[[66.9844,2.309,0.461]],"~horde":[[69.403,5.0,0.189]],"~slide":[[74.573,1.6,0.191]]}},
+  music:{menu:{f:["menu-75550dee.webms","menu-7ac7c9a1.mp3s"],o:[[0,147807,299724,456257,610031,698986],[0,232907,465814,698721,931628,1069554]],d:[19.19846,19.19846,19.19846,19.19846,9.59923],cold:0,hot:0,bar:2.39981},quilt:{f:["quilt-397b1550.webms","quilt-f9e16549.mp3s"],o:[[0,101684,215581,323749,448381,569518,678392,785295,895336,994497],[0,185260,370520,555780,741040,926300,1111560,1296820,1482080,1658876]],d:[15.23822,15.23822,15.23822,15.23822,15.23822,15.23822,15.23822,15.23822,11.42866],cold:0,hot:1,bar:1.90478},quilt2:{f:["quilt2-caeeac77.webms","quilt2-a877d85b.mp3s"],o:[[0,66881,202377,335184,470739,605734,740959,875306,1003275,1137091,1205647],[0,93727,278987,464247,649507,834767,1020027,1205287,1390547,1575807,1677684]],d:[7.61893,15.23785,15.23785,15.23785,15.23785,15.23785,15.23785,15.23785,15.23785,7.61893],cold:0,hot:2,bar:1.90473},denim:{f:["denim-f44d3409.webms","denim-6cf8be96.mp3s"],o:[[0,96324,214020,328583,445911,562096,662153,785017,907035,1026664],[0,176796,353592,530388,707184,883980,1060776,1237572,1414368,1593986]],d:[14.5449,14.5449,14.5449,14.5449,14.5449,14.5449,14.5449,14.5449,12.72679],cold:0,hot:1,bar:1.81811},denim2:{f:["denim2-9bb12361.webms","denim2-a2db46f5.mp3s"],o:[[0,108695,216678,324531,434888,544703,653014,762677,873330,975688],[0,167079,334158,501237,668316,835395,1002474,1169553,1336632,1501203]],d:[13.71458,13.71458,13.71458,13.71458,13.71458,13.71458,13.71458,13.71458,12.00026],cold:0,hot:1,bar:1.71432},flannel:{f:["flannel-c58de02f.webms","flannel-83abfae3.mp3s"],o:[[0,124208,257561,391815,523898,657540,775530,909212,1041107,1104886],[0,169273,338546,507819,677092,846365,1015638,1184911,1354184,1437253]],d:[13.91355,13.91355,13.91355,13.91355,13.91355,13.91355,13.91355,13.91355,5.21758],cold:0,hot:1,bar:1.73919},flannel2:{f:["flannel2-e41908b6.webms","flannel2-585e1d29.mp3s"],o:[[0,125022,248982,375007,499484,624215,748978,873844,976913],[0,164571,329142,493713,658284,822855,987426,1151997,1293685]],d:[13.52132,13.52132,13.52132,13.52132,13.52132,13.52132,13.52132,10.14099],cold:0,hot:0,bar:1.69016},boss:{f:["boss-1158aa8d.webms","boss-1727eb58.mp3s"],o:[[0,87331,179680,282224,388731,490608,581504,675396,786329],[0,156107,312214,468321,624428,780535,936642,1092749,1264843]],d:[12.80009,12.80009,12.80009,12.80009,12.80009,12.80009,12.80009,12.80009],cold:0,hot:2,bar:1.60001,flow:1},agitator:{f:["agitator-0262d706.webms","agitator-cb71ffcf.mp3s"],o:[[0,103338,206305,312156,417845,530959,632910,737047,850390],[0,162377,324754,487131,649508,811885,974262,1136639,1314062]],d:[13.33287,13.33287,13.33287,13.33287,13.33287,13.33287,13.33287,13.33287],cold:0,hot:0,bar:1.66661,flow:1},final:{f:["final-6c2a231a.webms","final-041b5694.mp3s"],o:[[0,9925,93764,180737,263957,348248,433716,517814,602853,689442],[0,19121,155480,291839,428198,564557,700916,837275,973634,1117203]],d:[1.39547,11.16376,11.16376,11.16376,11.16376,11.16376,11.16376,11.16376,11.16376],cold:0,hot:1,bar:1.39547,flow:1},final2:{f:["final2-b2c0aec1.webms","final2-3305ee86.mp3s"],o:[[0,88885,175652,257559,344568,430156,514246,597326,691631],[0,136359,272718,409077,545436,681795,818154,954513,1115322]],d:[11.1635,11.1635,11.1635,11.1635,11.1635,11.1635,11.1635,11.1635],cold:0,hot:0,bar:1.39544,flow:1}}};
+
 /* ---------------------------------------------------------------
-   AUDIO: every sound is synthesised here, music included
+   AUDIO: recorded sounds and music, made with ElevenLabs.
+   Behind them sits a small synthesiser that can play every sound and
+   every tune by itself. It covers for a recording that is still on its
+   way, or that cannot be fetched at all.
    --------------------------------------------------------------- */
+const nap = ms => new Promise(r => setTimeout(r, ms));
 const Snd = {
   c: null, sfx: null, mus: null, noise: null, live: 0,
   /** Must be called from a tap or key press the first time. */
   wake() {
     if (this.c) { if (this.c.state !== 'running' && !document.hidden) this.c.resume().catch(() => {}); return; }
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; let c; try { c = this.c = new AC({ latencyHint: 'interactive' }); } catch (_) { return; }
-    this.build(c, c.destination); this.levels(); Music.start(); if (c.state !== 'running') c.resume().catch(() => {});
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; let c; try { c = new AC({ latencyHint: 'interactive' }); if (c.sampleRate > 50000) { c.close(); c = new AC({ latencyHint: 'interactive', sampleRate: 48000 }); } this.c = c; } catch (_) { return; }
+    this.build(c, c.destination); this.levels(); Tape.open(); Music.start(); if (c.state !== 'running') c.resume().catch(() => {});
   },
   build(c, out) {
-    const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -14; cmp.knee.value = 14; cmp.ratio.value = 5; cmp.attack.value = .004; cmp.release.value = .16; const master = this.master = c.createGain(); master.gain.value = .9; const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .09; cmp.connect(master); master.connect(lim); lim.connect(out);
-    this.sfx = c.createGain(); this.mus = c.createGain(); this.sfx.connect(cmp); this.mus.connect(cmp);
+    /* sounds are squeezed together a little; music has its own way through, so a busy fight cannot pump it */
+    const G = v => { const g = c.createGain(); g.gain.value = v; return g; }, D = (t, k, r, a, l) => { const d = c.createDynamicsCompressor(); d.threshold.value = t; d.knee.value = k; d.ratio.value = r; d.attack.value = a; d.release.value = l; return d; };
+    const cmp = D(-20, 12, 3.5, .003, .14), lim = D(-2.5, 0, 20, .001, .09), master = this.master = G(1); this.sfx = G(1); this.sfx.connect(cmp); cmp.connect(G(.66)).connect(master); master.connect(lim); lim.connect(out); this.out = lim;
+    this.syn = G(2.7); this.syn.connect(this.sfx);
+    /* music: level, then a dip under big moments, then the muffled sound of a paused game */
+    this.mus = G(0); this.dip = G(1); this.hushG = G(1); const f = this.hushF = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = min(20000, c.sampleRate * .45); f.Q.value = .4; this.deck = G(1); this.synM = G(.62); this.synM.connect(f); this.deck.connect(f); f.connect(this.hushG); this.hushG.connect(this.dip); this.dip.connect(this.mus); this.mus.connect(master);
     const n = c.createBuffer(1, c.sampleRate, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = n;
     /* wind that rises with your speed */
-    const w = c.createBufferSource(); w.buffer = n; w.loop = true; const f = this.windF = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = .8; const g = this.windG = c.createGain(); g.gain.value = 0; w.connect(f); f.connect(g); g.connect(this.sfx); w.start();
+    const w = c.createBufferSource(); w.buffer = n; w.loop = true; const wf = this.windF = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 500; wf.Q.value = .8; const g = this.windG = G(0); w.connect(wf); wf.connect(g); g.connect(this.sfx); w.start(); this.loops = {};
   },
-  levels() { if (!this.c) return; const s = Save.data.set; this.sfx.gain.value = s.sfx * 2; this.mus.gain.value = s.music * .44; },
-  wind(speed, slide, on) { if (!this.c) return; const k = on ? clamp01((speed - 7) / 24) : 0, t = this.c.currentTime; this.windG.gain.setTargetAtTime(k * (slide ? .34 : .16), t, .08); this.windF.frequency.setTargetAtTime(380 + k * 1500, t, .1); },
+  levels() { if (!this.c) return; const s = Save.data.set, t = this.c.currentTime; this.sfx.gain.setTargetAtTime(s.sfx * 1.25 * MIX.sfx, t, .02); this.mus.gain.setTargetAtTime(s.music / .55 * MIX.music, t, .05); if (s.music > 0) Music.start(); else Music.stop(); Tape.strip(); },
+  /** The steady sounds: air rushing past, cloth rubbing along, and the mutter of a crowd. */
+  wind(speed, slide, on, crowd = 0) {
+    if (!this.c) return; const t = this.c.currentTime, k = on ? clamp01((speed - 7) / 24) : 0; this.windG.gain.setTargetAtTime(k * (slide ? .17 : .12), t, .08); this.windF.frequency.setTargetAtTime(380 + k * 1500, t, .1);
+    const q = on && slide ? clamp01((speed - 3) / 15) : 0; this.loop('~slide', q, .75 + .5 * clamp01(speed / 34), .05); this.loop('~horde', on ? pow(clamp01((crowd - 12) / 150), .7) : 0, 1, .5);
+  },
+  loop(n, v, r, soft) {
+    if (!Tape.clips) return; const c = this.c, t = c.currentTime; let l = this.loops[n]; if (!l) { if (v <= 0) return; const [a, T0, g] = AUDIO.sfx.at[n][0], s = c.createBufferSource(), G = c.createGain(); s.buffer = Tape.clips; s.loop = true; s.loopStart = a + Tape.shift; s.loopEnd = s.loopStart + T0; G.gain.value = 0; s.connect(G); G.connect(this.sfx); s.start(t, s.loopStart); l = this.loops[n] = { s, G, g, v: 0, r: 1 }; }
+    if (abs(l.v - v) > .01 || (v <= 0 && l.v)) { l.v = v; l.G.gain.setTargetAtTime(v * l.g, t, soft); } if (v > 0 && abs(l.r - r) > .01) { l.r = r; l.s.playbackRate.setTargetAtTime(r, t, .1); }
+  },
+  /** One recorded sound: where it sits in the strip, volume, speed, left or right. */
+  clip([at, len, g], v, r, pan) {
+    const c = this.c, t = c.currentTime, s = c.createBufferSource(), G = c.createGain(); s.buffer = Tape.clips; s.playbackRate.value = r; G.gain.value = v * g; s.connect(G);
+    if (abs(pan) > .05 && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -.8, .8); G.connect(p); p.connect(this.sfx); } else G.connect(this.sfx);
+    s.start(t, at + Tape.shift, len); this.live++; s.onended = () => { this.live--; }; return G;
+  },
   tone(o) {
     const c = this.c, t = (o.w || c.currentTime) + (o.at || 0), T0 = o.t || .15, x = c.createOscillator(), g = c.createGain(); x.type = o.k || 'sine'; x.frequency.setValueAtTime(max(20, o.f), t); if (o.f2) x.frequency.exponentialRampToValueAtTime(max(20, o.f2), t + (o.ft || T0));
     if (o.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o.vr || 6; lg.gain.value = o.vib; l.connect(lg); lg.connect(x.frequency); l.start(t); l.stop(t + T0 + .05); }
     const v = (o.v ?? .3); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + (o.a || .004)); if (o.h) g.gain.setValueAtTime(v, t + o.h); g.gain.exponentialRampToValueAtTime(.0008, t + T0);
     let e = x; if (o.lp) { const f = c.createBiquadFilter(); f.type = o.ft2 || 'lowpass'; f.frequency.setValueAtTime(o.lp, t); if (o.lp2) f.frequency.exponentialRampToValueAtTime(o.lp2, t + T0); f.Q.value = o.q || 1; x.connect(f); e = f; }
-    e.connect(g); g.connect(o.to || this.sfx); x.start(t); x.stop(t + T0 + .03); this.live++; x.onended = () => { this.live--; };
+    e.connect(g); g.connect(o.to || this.syn); x.start(t); x.stop(t + T0 + .03); this.live++; x.onended = () => { this.live--; };
   },
   hiss(o) {
     const c = this.c, t = (o.w || c.currentTime) + (o.at || 0), T0 = o.t || .15, x = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); x.buffer = this.noise; x.loop = true; f.type = o.k || 'bandpass'; f.frequency.setValueAtTime(o.f || 1500, t); if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + T0); f.Q.value = o.q || 1;
-    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(o.v ?? .3, t + (o.a || .003)); g.gain.exponentialRampToValueAtTime(.0008, t + T0); x.connect(f); f.connect(g); g.connect(o.to || this.sfx); x.start(t, Math.random() * .8); x.stop(t + T0 + .03); this.live++; x.onended = () => { this.live--; };
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(o.v ?? .3, t + (o.a || .003)); g.gain.exponentialRampToValueAtTime(.0008, t + T0); x.connect(f); f.connect(g); g.connect(o.to || this.syn); x.start(t, Math.random() * .8); x.stop(t + T0 + .03); this.live++; x.onended = () => { this.live--; };
   }
+};
+
+/* ---------------------------------------------------------------
+   TAPE: fetches the recordings. The sounds arrive as one strip. A tune
+   is a row of eight-bar pieces, so it can start as soon as the first one
+   is here, and only a few seconds of it are unpacked at any time.
+   --------------------------------------------------------------- */
+const MIX = { sfx: .8, music: .57 };
+const Tape = {
+  clips: null, shift: 0, fmt: -1, busy: false, reels: {}, store: 'tumblegeddon.audio', dir: 'audio/',
+  /** First find out which of the two file formats this browser can unpack. */
+  open() { if (!this.kind) { this.kind = this.decode(this.un(AUDIO.probe).buffer).then(() => 0, () => 1).then(k => { this.fmt = k; }); this.kind.then(() => this.strip()).catch(() => {}); } return this.kind; },
+  un(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); },
+  async strip() {
+    if (this.busy || this.fmt < 0 || Save.data.set.sfx <= 0) return; this.busy = true;
+    for (let k = 0; !this.clips && k < 4; k++) { const r = this.pull(AUDIO.sfx.f[this.fmt]); await r.all; if (!r.bad) { const b = await this.decode(r.a.buffer).catch(() => null); if (b) { this.shift = this.mark(b); this.clips = b; } else if (!this.fmt) this.fmt = 1; } if (!this.clips) await nap(4000 * (k + 1)); } this.tidy(); if (!this.clips) { this.busy = false; addEventListener('online', () => this.strip(), { once: true }); }
+  },
+  /** Decoders disagree about how much silence to put in front, so the strip opens with a click at .05 s. */
+  mark(b) { const d = b.getChannelData(0), n = b.sampleRate * .11 | 0; let p = 0, m = 0; for (let i = 0; i < n; i++) if (abs(d[i]) > m) { m = abs(d[i]); p = i; } return m > .2 ? p / b.sampleRate - .05 : 0; },
+  decode(buf) { return new Promise((ok, no) => { const p = Snd.c.decodeAudioData(buf, ok, no); if (p && p.catch) p.catch(no); }); },
+  /** Read a file bit by bit, from this device if it is already here. */
+  pull(f) {
+    const r = { a: new Uint8Array(0), n: 0, end: false, bad: false, bell: null }; r.next = new Promise(k => { r.bell = k; });
+    const ring = () => { const b = r.bell; r.next = new Promise(k => { r.bell = k; }); b(); }, add = v => { if (r.n + v.length > r.a.length) { const a = new Uint8Array(max(r.n + v.length, r.a.length * 2, 65536)); a.set(r.a.subarray(0, r.n)); r.a = a; } r.a.set(v, r.n); r.n += v.length; ring(); };
+    const go = async () => {
+      if (AUDIO.data && AUDIO.data[f]) { add(this.un(AUDIO.data[f])); return; }
+      if (location.protocol === 'file:') throw new Error('opened from disk'); const u = new URL(this.dir + f, location.href).href, shelf = await (window.caches ? caches.open(this.store) : Promise.reject()).catch(() => null), had = shelf && await shelf.match(u).catch(() => null); if (had) { add(new Uint8Array(await had.arrayBuffer())); return; }
+      if (navigator.onLine === false) throw new Error('offline'); const q = await fetch(u); if (!q.ok) throw new Error(q.status); const size = +q.headers.get('content-length') || 0; if (size && !q.headers.get('content-encoding')) r.a = new Uint8Array(size);
+      if (q.body && q.body.getReader) { const rd = q.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; add(value); } } else add(new Uint8Array(await q.arrayBuffer())); if (size && r.n < size) throw new Error('cut short');
+      if (shelf) shelf.put(u, new Response(r.a.slice(0, r.n), { headers: { 'content-type': 'application/octet-stream' } })).catch(() => {});
+    };
+    r.all = go().then(() => { r.a = r.a.subarray(0, r.n); if (r.a.byteLength !== r.a.buffer.byteLength) r.a = r.a.slice(); }, () => { r.bad = true; }).then(() => { r.end = true; ring(); }); return r;
+  },
+  reel(song) { const r = this.reels[song]; return r && !r.bad ? r : (this.reels[song] = this.pull(AUDIO.music[song].f[this.fmt])); },
+  /** The i-th piece of a tune, unpacked. Waits for just enough of the file. */
+  async piece(song, i) { await this.open(); const o = AUDIO.music[song].o[this.fmt], r = this.reel(song); while (r.n < o[i + 1]) { if (r.end) throw new Error('missing ' + song); await r.next; } return this.decode(r.a.slice(o[i], o[i + 1]).buffer); },
+  /** Fetch a tune early, quietly. */
+  async ready(song) { if (!Music.on || Music.thrift()) return; await this.open(); await this.reel(song).all; },
+  /** Throw out recordings from older versions. */
+  async tidy() { try { const s = await caches.open(this.store), keep = new Set([...AUDIO.sfx.f, ...Object.values(AUDIO.music).flatMap(m => m.f)]); for (const q of await s.keys()) if (!keep.has(q.url.split('/').pop())) s.delete(q); } catch (_) { /* no store here */ } }
 };
 
 /* Each recipe gets (v)olume and (r)ate. */
@@ -4860,18 +4927,31 @@ const SFX = {
   die(v) { [440, 392, 330, 262, 196].forEach((f, i) => Snd.tone({ k: 'sawtooth', f, f2: f * .9, t: .3, v: .18 * v, at: i * .17, lp: 1300, vib: 8 })); },
   tick(v) { Snd.tone({ k: 'square', f: 1200, t: .03, v: .32 * v, lp: 4000 }); }
 };
-const GAP = { hit: .045, crit: .07, kill: .05, xp: .045, coin: .05, squeak: .06, needle: .05, zap: .07, boom: .07, pop: .06, pew: .09, quack: .12, bowl: .05, steam: .12, whoosh: .1, toss: .08, splat: .06, catch: .08 };
+
+/* Shortest time between two of the same, and how far the music steps back for a big moment (to what level, for how long). */
+const GAP = { hit: .05, crit: .1, kill: .04, squish: .12, killBig: .08, xp: .045, coin: .05, squeak: .09, needle: .05, zap: .07, boom: .07, pop: .06, pew: .09, quack: .1, bowl: .05, steam: .12, whoosh: .1, toss: .08, splat: .06, catch: .08, step: .09 };
+const DIP = { horn: [.35, 1.5], bossDie: [.3, 1.7], final: [.25, 2.1], win: [.12, 3.4], over: [.1, 5], prize: [.2, 2.6], level: [.6, 1.1], gong: [.55, .7], slam: [.7, .3], die: [.2, 2.2], revive: [.45, 1] };
+const ALT = { squish: 'kill', strike: 'bowl', revive: 'heal', win: 'level', over: 'die', prize: 'rare', zip: 'click' };   // which stand-in covers for sounds that only exist as recordings
 const Sfx = {
-  last: {}, xpN: 0, xpT: 0,
-  play(n, v = 1, r = 1) { const c = Snd.c; if (!c || c.state !== 'running' || Save.data.set.sfx <= 0 || !SFX[n]) return; const t = c.currentTime, g = GAP[n] || .02; if (t - (this.last[n] || 0) < g || (Snd.live > 46 && GAP[n])) return; this.last[n] = t; SFX[n](v, r); },
-  hit(crit) { this.play(crit ? 'crit' : 'hit', .55, rnd(.85, 1.2)); },
+  last: {}, turn: {}, xpN: 0, xpT: 0, tail: null, heat: 0, heatT: 0,   // heat: how busy the last second was. A crowd of small sounds thins itself out, so the music stays clear
+  /** End a long jingle early, because the player has moved on. */
+  cut() { if (this.tail) { this.tail.gain.setTargetAtTime(0, Snd.c.currentTime, .05); this.tail = null; } },
+  play(n, v = 1, r = 1, pan = 0) {
+    const c = Snd.c; if (!c || c.state !== 'running' || Save.data.set.sfx <= 0) return; const t = c.currentTime, g = GAP[n]; let k0 = 0;
+    if (g) { const h = this.heat * exp((this.heatT - t) / .8); k0 = clamp01((h - 5) / 14); if (t - (this.last[n] || 0) < g * (1 + 3 * k0) || Snd.live > 40) return; this.heat = h + 1; this.heatT = t; v *= 1 - .3 * k0; } else if (t - (this.last[n] || 0) < .02) return; this.last[n] = t;
+    const d = DIP[n]; if (d) Music.dipTo(d[0], d[1]); const k = Tape.clips && AUDIO.sfx.at[n]; if (!k) { const q = SFX[n] || SFX[ALT[n]]; if (q) q(v, r); return; }
+    let i = 0; if (k.length > 1) { i = Math.random() * (k.length - 1) | 0; if (i >= (this.turn[n] ?? -1)) i++; i %= k.length; this.turn[n] = i; } const h = Snd.clip(k[i], v, r * (GAP[n] && n !== 'xp' ? rnd(.96, 1.04) : 1), pan); if (k[i][1] > 2.5) this.tail = h;
+  },
+  /** The same, heard from where it happens: quieter far away, and from the left or the right. */
+  at(n, x, z, v = 1, r = 1) { const dx = x - P.x, dz = z - P.z, d = hypot(dx, dz); this.play(n, v * clamp(1.15 - d / 48, .3, 1), r, d < 1.5 ? 0 : (dz * sin(Cam.yaw) - dx * cos(Cam.yaw)) / (d + 6)); },
+  hit(crit, x, z) { this.at(crit ? 'crit' : 'hit', x, z, .55, rnd(.88, 1.15)); },
   jump(n) { this.play('jump', 1, n ? 1.25 : 1); }, land(f) { this.play('land', clamp01(f / 24)); }, slide() { this.play('slide', 1); },
   /** Pickups climb a scale while you keep collecting. */
-  xp() { const t = Clock.t; this.xpN = t - this.xpT < .5 ? min(this.xpN + 1, 24) : 0; this.xpT = t; const s = [0, 2, 4, 7, 9]; this.play('xp', .7, pow(2, (s[this.xpN % 5] + 12 * floor(this.xpN / 5)) / 12) * .75); }
+  xp() { const t = Clock.t; this.xpN = t - this.xpT < .5 ? min(this.xpN + 1, 14) : 0; this.xpT = t; const s = [0, 2, 4, 7, 9]; this.play('xp', .7, pow(2, (s[this.xpN % 5] + 12 * floor(this.xpN / 5)) / 12) * .8); }
 };
 
 /* ---------------------------------------------------------------
-   MUSIC: a tiny step sequencer. Notes are scale degrees:
+   STAND-IN MUSIC: a tiny step sequencer. Notes are scale degrees:
    1-7 this octave, 8 9 a b c above, x y z (5 6 7) below, . rest, - hold
    --------------------------------------------------------------- */
 const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10], PHR = [0, 1, 4, 5, 7, 8, 10];
@@ -4884,17 +4964,16 @@ const TRACKS = {
   final: { bpm: 158, root: 40, sc: PHR, sw: 0, lead: 'buzz', ch: '11224411', mel: ['8.5.8.9.8.5.4.5.', '8.5.8.a.9.8.7.5.', '9.6.9.a.9.6.5.6.', 'a.9.8.9.a.b.a.9.', 'b.8.b.c.b.8.6.8.', 'b.a.9.8.9.8.7.5.', '8.8.8.9.8.8.8.a.', '9.8.7.5.4.2.1.z.'], heavy: 1 }
 };
 const NOTE = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, a: 9, b: 10, c: 11, x: -3, y: -2, z: -1 };
-const Music = {
-  tr: null, name: '', step: 0, next: 0, id: 0, amp: 0, inten: 1, want: 'menu',
-  start() { if (this.id) return; this.next = Snd.c.currentTime + .1; this.id = setInterval(() => this.pump(), 55); this.set(this.want); },
-  /** menu, run, mini, boss, final */
-  mood(m) { this.mode = m; this.set(m === 'run' ? T.level.id : m === 'mini' ? 'boss' : m); },
-  set(n) { this.want = n; if (this.name === n) return; this.name = n; this.tr = TRACKS[n]; this.step = 0; if (Snd.c) this.next = max(this.next, Snd.c.currentTime + .06); },
+/** The stand-in: plays the tunes above, note by note. */
+const Synth = {
+  tr: null, name: '', step: 0, next: 0, id: 0,
+  set(n) { if (this.name === n) return; this.name = n; this.tr = TRACKS[n]; this.step = 0; this.next = Snd.c.currentTime + .1; if (!this.id) this.id = setInterval(() => this.pump(), 55); },
+  stop() { this.name = ''; this.tr = null; clearInterval(this.id); this.id = 0; },
   hz(deg, oct = 0) { const s = this.tr.sc, o = floor(deg / 7), k = s[((deg % 7) + 7) % 7] + 12 * (o + oct) + this.tr.root; return 440 * pow(2, (k - 69) / 12); },
   pump() { const c = Snd.c; if (!c || c.state !== 'running' || !this.tr) return; if (this.next < c.currentTime - .3) this.next = c.currentTime + .05; if (Save.data.set.music <= 0) { this.next = c.currentTime + .1; return; } while (this.next < c.currentTime + .2) { this.play(this.next); const s = 60 / this.tr.bpm / 4, sw = this.tr.sw || 0; this.next += s * (this.step & 1 ? 1 - sw : 1 + sw); this.step++; } },
   play(t) {
-    const tr = this.tr, S0 = Snd, bars = tr.mel.length, bar = floor(this.step / 16) % bars, q = this.step % 16, I = this.name === 'menu' ? 1.4 : tr.heavy ? 5 : this.inten, sec = 60 / tr.bpm / 4, to = Snd.mus, cd = +tr.ch[bar % tr.ch.length] - 1, dim = this.duck || 1;
-    const N = (o) => S0.tone({ ...o, w: t, to, v: o.v * dim }), H = (o) => S0.hiss({ ...o, w: t, to, v: o.v * dim });
+    const tr = this.tr, S0 = Snd, bars = tr.mel.length, bar = floor(this.step / 16) % bars, q = this.step % 16, I = this.name === 'menu' ? 1.4 : tr.heavy ? 5 : Music.inten, sec = 60 / tr.bpm / 4, to = Snd.synM, cd = +tr.ch[bar % tr.ch.length] - 1;
+    const N = (o) => S0.tone({ ...o, w: t, to, v: o.v }), H = (o) => S0.hiss({ ...o, w: t, to, v: o.v });
     /* drums */
     if (this.name !== 'menu') {
       if (tr.heavy ? q % 4 === 0 || q === 14 : q % 8 === 0 || (I > 2.4 && q % 4 === 0) || (I > 3.4 && q === 14)) N({ f: 150, f2: 42, t: .17, v: .62 });
@@ -4919,6 +4998,52 @@ const Music = {
       else { N({ k: 'sawtooth', f, t: T0, v: .085, lp: 2600, lp2: 900, q: 4 }); N({ k: 'square', f: f * .5, t: T0, v: .06, lp: 1500 }); }
     }
   }
+};
+
+/* ---------------------------------------------------------------
+   MUSIC: which tune plays when. Every world has two that take turns.
+   --------------------------------------------------------------- */
+const SETS = { menu: ['menu'], quilt: ['quilt', 'quilt2'], denim: ['denim', 'denim2'], flannel: ['flannel', 'flannel2'], mini: ['boss'], boss: ['agitator'], final: ['final', 'final2'] };
+const Music = {
+  name: '', want: 'menu', wait: 0, inten: 1, run: 0, turn: {}, on: false, song: '', level: 1,
+  start() { if (this.on || !Snd.c || Save.data.set.music <= 0) return; this.on = true; const w = this.want; this.name = ''; this.set(w, this.wait); },
+  stop() { if (!this.on) return; this.on = false; this.run++; this.name = ''; Synth.stop(); Snd.deck.disconnect(); },
+  /** menu, run, mini, boss, final. A wait lets a big sound finish first. */
+  mood(m, wait = 0) { if (m === 'run' && !Run.t) this.turn = {}; this.mode = m; this.set(m === 'run' ? T.level.id : m, wait); },
+  /** Data saver on: do not spend megabytes on tunes, let the synthesiser play them. */
+  thrift() { return !!(navigator.connection && navigator.connection.saveData); },
+  set(n, wait = 0) {
+    this.want = n; this.wait = wait; if (this.name === n || !this.on) return; const c = Snd.c, t = c.currentTime, old = Snd.deck, cold = !this.turn[n]; this.name = n; const id = ++this.run;
+    old.gain.setTargetAtTime(0, t, .16 + wait * .25); setTimeout(() => old.disconnect(), 1500 + wait * 2500); Snd.deck = c.createGain(); Snd.deck.connect(Snd.hushF); if (Synth.name) { const g = Snd.synM; g.gain.setTargetAtTime(0, t, .12); Synth.stop(); }
+    this.reel(id, n, cold, t + .12 + wait).catch(() => { if (id === this.run) this.fall(id, n); });
+  },
+  /** Lay the pieces of one tune after another, then the next tune of the set, for as long as nobody asks for something else. */
+  async reel(id, n, cold, at) {
+    if (this.thrift()) throw 0; const c = Snd.c, L = SETS[n], alive = () => id === this.run; let k = this.turn[n] || 0, T1 = at, late = setTimeout(() => { if (alive()) this.fall(id, n, true); }, 4500);
+    for (let first = true; ; first = false) {
+      const song = L[k++ % L.length], m = AUDIO.music[song]; this.turn[n] = k; let i = first && cold ? m.cold : m.hot;
+      for (; i < m.d.length; i++) {
+        const b = await Tape.piece(song, i); if (!alive()) return; if (late) { clearTimeout(late); late = 0; if (Synth.name) { Snd.synM.gain.setTargetAtTime(0, c.currentTime, .2); setTimeout(() => alive() && Synth.stop(), 900); } }
+        this.song = song; if (T1 < c.currentTime + .07) T1 = c.currentTime + .1; const end = i === m.d.length - 1, r = T.level && n === T.level.id ? 1 + min(.05, (this.inten - 1) * .0125) : 1, E = T1 + m.d[i] / r; this.lay(b, T1, E, r, end && !m.flow); T1 = end && !m.flow ? E + m.bar / r : E;
+        while (c.currentTime < T1 - 2.2) { await nap(160); if (!alive()) return; }
+      }
+    }
+  },
+  /** One piece from T0 to T1. Neighbours swap over in the last instant before the beat, so the join cannot be heard. */
+  lay(b, T0, T1, r, ring) {
+    const c = Snd.c, s = c.createBufferSource(), g = c.createGain(), pre = AUDIO.pre / r, a = max(T0 - pre, c.currentTime); s.buffer = b; s.playbackRate.value = r; s.connect(g); g.connect(Snd.deck); g.gain.setValueAtTime(0, a); g.gain.setValueAtTime(0, max(a, T0 - .034)); g.gain.linearRampToValueAtTime(1, T0 - .008);
+    s.start(a, max(0, a - (T0 - pre)) * r); if (!ring) { g.gain.setValueAtTime(1, T1 - .034); g.gain.linearRampToValueAtTime(0, T1 - .008); s.stop(T1); }
+  },
+  /** No recording to be had: the synthesiser plays its own version, and every so often we look again. */
+  async fall(id, n, soon) { Snd.synM.gain.cancelScheduledValues(0); Snd.synM.gain.setTargetAtTime(.62, Snd.c.currentTime, .05); Synth.set(n === 'mini' || n === 'boss' ? 'boss' : n); if (soon) return; while (id === this.run) { await nap(20000); if (id === this.run && navigator.onLine !== false && !this.thrift()) { const s = SETS[n][(this.turn[n] || 0) % SETS[n].length]; await Tape.ready(s); if (id === this.run && Tape.reels[s] && !Tape.reels[s].bad) { this.reel(id, n, false, Snd.c.currentTime + .1).catch(() => this.fall(id, n)); return; } } } },
+  /** 1 is normal; less is quieter and muffled, for a paused game or an open menu. */
+  set duck(v) { if (v === this.level) return; this.level = v; if (!Snd.c) return; const t = Snd.c.currentTime, on = v < 1; Snd.hushF.frequency.setTargetAtTime(on ? 500 + 2400 * v * v : min(20000, Snd.c.sampleRate * .45), t, on ? .05 : .09); Snd.hushG.gain.setTargetAtTime(on ? .38 + .55 * v : 1, t, .07); }, get duck() { return this.level; },
+  dipTo(k, hold) { if (!Snd.c) return; const g = Snd.dip.gain, t = Snd.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(k, t, .04); g.setTargetAtTime(1, t + hold, .35); },
+  /** Called about once a second: fetch what the run will want next. */
+  plan() {
+    if (!this.on) return; const f = (s) => { if (!this.asked[s]) { this.asked[s] = 1; Tape.ready(s); } }; if (Game.state === 'menu') { if (Tape.reels.menu && Tape.reels.menu.end && !Tape.reels.menu.bad && ++this.idle > 5) f(SETS[LEVELS[Save.data.level || 0].id][0]); return; } if (!Game.run) return;
+    const t = Run.t, L = SETS[T.level.id]; if (t > 25) f(L[0]); if (t > 70) f(L[1]); if (t > 125) f('boss'); if (t > FINAL - 75) f('final'); if (t > FINAL + 25) f('final2');
+  }, asked: {}, idle: 0
 };
 
 /* ---------------------------------------------------------------
@@ -5440,7 +5565,7 @@ function heroGeo(id) {
 
 /** The hero on screen: one mesh, posed every frame from the player's motion. */
 const Hero = {
-  mesh: null, geos: {}, ph: 0, bx: 0, bz: 0, vbx: 0, vbz: 0, sq: 0, vsq: 0, lean: 0, roll: 0, slideK: 0, airK: 0, jaw: 0, jawT: 0, blink: 3, flash: 0, look: 0, spin: 0, pvx: 0, pvz: 0, tumble: 0, dead: 0, wave: 0,
+  mesh: null, geos: {}, ph: 0, bx: 0, bz: 0, vbx: 0, vbz: 0, sq: 0, vsq: 0, lean: 0, roll: 0, slideK: 0, airK: 0, jaw: 0, jawT: 0, blink: 3, flash: 0, look: 0, spin: 0, pvx: 0, pvz: 0, tumble: 0, dead: 0, wave: 0, foot: 0,
   init() {
     this.mat = objMat({ bones: HB.N, knit: 1 });
     this.mesh = new THREE.Mesh(this.geo('tubbs'), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 0; this.mesh.userData.cast = true;
@@ -5466,6 +5591,7 @@ const Hero = {
   update(dt) {
     const spd = hypot(P.vx, P.vz), run = clamp01(spd / 7) * (P.ground ? 1 : 0), t = Clock.t;
     this.ph += dt * (3.2 + spd * 1.32) * (run > .05 ? 1 : 0);
+    { const f = floor(this.ph / PI); if (f !== this.foot) { this.foot = f; if (run > .4 && !P.slide && Game.state === 'play') Sfx.play('step', .55 + .45 * clamp01(spd / 14)); } }
     this.slideK = damp(this.slideK, P.slide ? 1 : 0, 13, dt); this.airK = damp(this.airK, P.ground ? 0 : 1, 11, dt);
     // springy floppy body: leans against acceleration
     const ax = (P.vx - this.pvx) / max(dt, .004), az = (P.vz - this.pvz) / max(dt, .004); this.pvx = P.vx; this.pvz = P.vz;
@@ -7349,10 +7475,10 @@ const E = {
         }
         case 'shoot': {
           this.ph[i] += dt * 7; const want = 11, k = d > want + 2 ? 1 : d < want - 2 ? -.8 : 0, w = (i & 1 ? 1 : -1) * .5; mvx = (wx * k - wz * w) * sp; mvz = (wz * k + wx * w) * sp;
-          this.tm[i] -= dt; if (this.tm[i] <= 0 && d < 22) { this.tm[i] = rnd(3, 4.6); this.sq[i] = .3; Bullets.fire(this.x[i], this.y[i] + 1.1 * this.sz[i], this.z[i], wx, wz, 10.5, this.dmg[i]); Sfx.play('pew', .5); } break;
+          this.tm[i] -= dt; if (this.tm[i] <= 0 && d < 22) { this.tm[i] = rnd(3, 4.6); this.sq[i] = .3; Bullets.fire(this.x[i], this.y[i] + 1.1 * this.sz[i], this.z[i], wx, wz, 10.5, this.dmg[i]); Sfx.at('pew', this.x[i], this.z[i], .5); } break;
         }
         case 'bomb':
-          if (this.md[i] === 0) { this.ph[i] += dt * sp * 2.6; mvx = wx * sp; mvz = wz * sp; if (d < 2.6 && abs(py - this.y[i]) < 3) { this.md[i] = 1; this.tm[i] = .75; Sfx.play('fuse', .6); } }
+          if (this.md[i] === 0) { this.ph[i] += dt * sp * 2.6; mvx = wx * sp; mvz = wz * sp; if (d < 2.6 && abs(py - this.y[i]) < 3) { this.md[i] = 1; this.tm[i] = .75; Sfx.at('fuse', this.x[i], this.z[i], .6); } }
           else { this.tm[i] -= dt; this.fl[i] = sin(this.tm[i] * 38) > 0 ? .8 : 0; this.sq[i] = .25 + sin(this.tm[i] * 30) * .12; Fx.mark(1, this.x[i], this.z[i], 3.7 * this.sz[i], 0xff3355, .8, 1 - this.tm[i] / .75); if (this.tm[i] <= 0) { this.explode(i, 3.7 * this.sz[i], this.dmg[i]); continue; } }
           break;
       }
@@ -7393,7 +7519,7 @@ const E = {
 
   explode(i, r, dmg) {
     const x = this.x[i], y = this.y[i], z = this.z[i]; this.release(i); Fx.boom(x, y, z, r, 0xff86b3); for (let k = 0; k < 6 * Quality.fx; k++) Fx.puff(x, y + .5, z, rnd(-6, 6), rnd(1, 5), rnd(-6, 6), 0xe9fbff, .2, rnd(.3, .6), .8, .8, 1, .3);
-    Sfx.play('boom', .8); if (hypot(P.x - x, P.z - z) < r + .3 && abs(P.y - y) < 3.4) Combat.hurt(dmg, x - P.x, z - P.z, -1, 'Soap Bomb');
+    Sfx.at('boom', x, z, .8); if (hypot(P.x - x, P.z - z) < r + .3 && abs(P.y - y) < 3.4) Combat.hurt(dmg, x - P.x, z - P.z, -1, 'Soap Bomb');
     const n = Grid.circle(x, z, r); for (let k = 0; k < n; k++) Combat.hit(Grid.out[k], dmg * 2.2, -1, (this.x[Grid.out[k]] - x) * 3, (this.z[Grid.out[k]] - z) * 3, { noCrit: 1 });
   },
   kill(i, kx, kz, src) {
@@ -7402,7 +7528,7 @@ const E = {
     Fx.fluff(x, y + this.h[i] * .5, z, f.c[1], 3, this.r[i] * 1.5); Fx.burst(x, y + this.h[i] * .5, z, f.c, 4, 6, .9 * this.sz[i]);
     Run.kills++; Drops.from(i, f, el); Items.onKill(i, x, y, z);
     if (f.split) for (let k = 0; k < 2 + el * 2; k++) { const a = rnd(TAU), j = this.spawn(FI.drip, x + cos(a) * .6, z + sin(a) * .6, { instant: 1, y, bleach: this.bl[i] }); if (j >= 0) { this.kx[j] = cos(a) * 7; this.kz[j] = sin(a) * 7; this.vy[j] = 5; this.air[j] = 1; } }
-    Sfx.play(el ? 'killBig' : 'kill', .6); if (el) { Fx.boom(x, y, z, 3, 0xffd23f); Cam.addShake(.25); Game.hitStop(.05); }
+    Sfx.at(el ? 'killBig' : Math.random() < .15 ? 'squish' : 'kill', x, z, .6); if (el) { Fx.boom(x, y, z, 3, 0xffd23f); Cam.addShake(.25); Game.hitStop(.05); }
   },
   /** Beaten foes go flying before they pop. */
   dying(i, dt) {
@@ -7512,7 +7638,7 @@ const Director = {
     if (this.acc >= .22) { this.acc = 0; let n = min(floor(this.budget), ceil(this.want() - E.alive)); while (n-- > 0) { this.budget--; const s = this.spot(); this.put(this.type(), s.x, s.z); } }
     this.elite -= dt; if (this.elite <= 0) { this.elite = max(14, 48 - t / 20) * rnd(.85, 1.15); const s = this.spot(); this.put(this.type(), s.x, s.z, { elite: 1 }); }
     if (t >= FINAL) {
-      if (!Run.final) { Run.final = true; UI.banner('FINAL SPIN', 'It only gets worse from here', 4); Sfx.play('final', 1); Music.mood('final'); Cam.addShake(.8); }
+      if (!Run.final) { Run.final = true; UI.banner('FINAL SPIN', 'It only gets worse from here', 4); Sfx.play('final', 1); Music.mood('final', 2.1); Cam.addShake(.8); }
       Look.doom = damp(Look.doom, 1, .8, dt); this.fin -= dt; if (this.fin <= 0) { this.fin = max(6, 22 - (t - FINAL) / 14); if (t > FINAL + 12) for (let k = 0; k < 1 + floor((t - FINAL) / 40); k++) { const s = this.spot(); this.put(this.type(), s.x, s.z, { elite: 1 }); } }
     }
   }
@@ -7540,7 +7666,7 @@ const Combat = {
     if (src !== -1) src.dealt += min(dmg, E.hp[i] + dmg); Run.dmg += dmg;
     Fx.number(dmg, E.x[i], E.y[i] + E.h[i] + .2, E.z[i], crit, E.uid[i]);
     if (crit && chance(Fx.hot > 2 ? .15 : .5)) Fx.pow(E.x[i], E.y[i] + E.h[i] * .6, E.z[i], .75 + E.r[i] * .5, crit > 1 ? 0xff5c7a : 0xffc93c);
-    Items.onHit(i, dmg); Sfx.hit(crit);
+    Items.onHit(i, dmg); Sfx.hit(crit, E.x[i], E.z[i]);
     if (E.hp[i] <= 0) { E.kill(i, E.kx[i] + kx, E.kz[i] + kz, src); return true; } return false;
   },
   /** Sliding into foes: speed is damage. */
@@ -7553,7 +7679,7 @@ const Combat = {
     if (this.combo === 5) this.shout('STRIKE!', 0xffe14d); else if (this.combo === 12) this.shout('DOUBLE STRIKE!', 0xff9f43); else if (this.combo === 25) this.shout('WRECKING BALL!', 0xff5c9e); else if (this.combo > 25 && this.combo % 25 === 0) this.shout(this.combo + ' PINS!', 0x5ff0c8);
   },
   stomp(i) { const d = 14 * S.slideDmg * (1 + Run.level * .07); P.vy = 11.5; P.jumpCut = false; P.airJ = 0; Hero.squash(4); this.hit(i, d, Run.slideSrc, 0, 0); E.sq[i] = -.6; Fx.waves.push({ x: E.x[i], z: E.z[i], r0: .4, r: 2, t: .25, T: .25, hex: 0xffffff, y: E.y[i] }); Sfx.play('boing', .7, rnd(.95, 1.2)); },
-  shout(t, c) { Fx.label(t, P.x, P.y + 3.1, P.z, c, .85, 1.2); Sfx.play('cheer', .7); },
+  shout(t, c) { Fx.label(t, P.x, P.y + 3.1, P.z, c, .85, 1.2); Sfx.play('strike', 1); Sfx.play('cheer', .7); },
 
   hurt(d, dx, dz, who, by) {
     if (P.inv > 0 || Run.over || Game.state !== 'play') return;
@@ -7568,7 +7694,7 @@ const Combat = {
   heal(v, show = true) { if (P.hp <= 0) return; const a = min(v, S.maxHp - P.hp); if (a <= 0) return; P.hp += a; if (show && a >= 1) Fx.number(a, P.x, P.y + 2.3, P.z, 0, -3, 0x6bf58a); },
   /** Delayed blasts, so chains of explosions ripple outward instead of recursing. */
   blast(x, y, z, r, dmg, hex, delay, src = -1, sfx = 'boom') { this.later.push({ x, y, z, r, dmg, hex, t: delay, src, sfx }); },
-  doBlast(b) { Fx.boom(b.x, b.y, b.z, b.r, b.hex); Sfx.play(b.sfx, .55); const n = Grid.circle(b.x, b.z, b.r, b.y, 4); for (let k = 0; k < n; k++) { const e = Grid.out[k], dx = E.x[e] - b.x, dz = E.z[e] - b.z, l = hypot(dx, dz) || 1; this.hit(e, b.dmg, b.src, dx / l * 9, dz / l * 9); } },
+  doBlast(b) { Fx.boom(b.x, b.y, b.z, b.r, b.hex); Sfx.at(b.sfx, b.x, b.z, .55); const n = Grid.circle(b.x, b.z, b.r, b.y, 4); for (let k = 0; k < n; k++) { const e = Grid.out[k], dx = E.x[e] - b.x, dz = E.z[e] - b.z, l = hypot(dx, dz) || 1; this.hit(e, b.dmg, b.src, dx / l * 9, dz / l * 9); } },
   update(dt) {
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     for (let i = this.later.length - 1; i >= 0; i--) { const b = this.later[i]; b.t -= dt; if (b.t <= 0) { this.later.splice(i, 1); this.doBlast(b); } }
@@ -7638,7 +7764,7 @@ const Boss = {
   start(k, x, z) {
     const f = BOSSES[k]; if (x === undefined) { const s = Director.spot(20, 24); x = s.x; z = s.z; } const i = E.spawn(FI[k], x, z, { instant: 1 }); if (i < 0) return -1;
     const late = Run.final ? 1.6 : 1; E.sz[i] = f.size; E.r[i] = f.r; E.h[i] = f.h; /* tough enough for the clock, and never a pushover for a strong build */ E.hp[i] = E.mhp[i] = max(f.hp * Director.mul.hp / f.at, Combat.dps * f.secs) * late; E.dmg[i] = f.dmg * sqrt(Director.mul.dmg); E.spd[i] = f.spd; E.y[i] = T.height(x, z) + 14;
-    const b = { i, k, f, st: 'drop', t: 0, n: 0, cd: 1.2, yaw: 0, tx: x, tz: z, wing: 0, spin: 0, tilt: 0, rage: false, ex: 0, sq: 0, last: '', yv: 0 }; this.list.push(b); UI.banner(f.name, f.sub, 3); Sfx.play('horn', 1); Music.mood(k === 'agitator' ? 'boss' : 'mini'); Cam.addShake(.6); return i;
+    const b = { i, k, f, st: 'drop', t: 0, n: 0, cd: 1.2, yaw: 0, tx: x, tz: z, wing: 0, spin: 0, tilt: 0, rage: false, ex: 0, sq: 0, last: '', yv: 0 }; this.list.push(b); UI.banner(f.name, f.sub, 3); Sfx.play('horn', 1); Music.mood(k === 'agitator' ? 'boss' : 'mini', .5); Cam.addShake(.6); return i;
   },
   ring(x, z, y, max, v, dmg, hex) { this.rings.push({ x, z, y, r: 1.4, max, v, dmg, hex, hit: false }); },
   lob(x, y, z, tx, tz, T0, r, dmg, hex, w = 0) { this.arcs.push({ x, y, z, tx, tz, ty: T.height(tx, tz), t: -w, T: T0, r, dmg, hex }); },
@@ -7647,7 +7773,7 @@ const Boss = {
   walk(b, dt, v) { const i = b.i; this.face(b, dt); E.x[i] += sin(E.yaw[i]) * v * dt; E.z[i] += cos(E.yaw[i]) * v * dt; },
   settle(b, dt) { const i = b.i, g = T.height(E.x[i], E.z[i]) + (b.f.hover ? b.f.hover + sin(Clock.t * 2) * .3 : 0); E.y[i] = damp(E.y[i], g, b.f.hover ? 4 : 16, dt); const R = hypot(E.x[i], E.z[i]); if (R > EDGE - 5) { E.x[i] *= (EDGE - 5) / R; E.z[i] *= (EDGE - 5) / R; } },
   touch(b, k = 1) { const i = b.i, d = this.dist(b); if (d < E.r[i] + .5 && P.y < E.y[i] + E.h[i] && P.y > E.y[i] - 2) { Combat.hurt(E.dmg[i] * k, E.x[i] - P.x, E.z[i] - P.z, -1, b.f.name); if (d > .1) { const u = (P.x - E.x[i]) / d, w = (P.z - E.z[i]) / d; const v = P.vx * u + P.vz * w; if (v < 13) { P.vx += u * (13 - v); P.vz += w * (13 - v); } } } },
-  slam(b, r, big) { const i = b.i, x = E.x[i], y = E.y[i], z = E.z[i]; Fx.boom(x, y, z, r, b.f.c[0]); Cam.addShake(big ? .8 : .55); Sfx.play('slam', 1); vibe(60); for (let k = 0; k < 14; k++) Fx.dust(x + rnd(-r, r) * .6, y, z + rnd(-r, r) * .6, 0, 0, 1); if (hypot(P.x - x, P.z - z) < r && P.y < y + 2.4) Combat.hurt(E.dmg[i] * 1.25, x - P.x, z - P.z, -1, b.f.name); },
+  slam(b, r, big) { const i = b.i, x = E.x[i], y = E.y[i], z = E.z[i]; Fx.boom(x, y, z, r, b.f.c[0]); Cam.addShake(big ? .8 : .55); Sfx.at('slam', E.x[i], E.z[i], 1); vibe(60); for (let k = 0; k < 14; k++) Fx.dust(x + rnd(-r, r) * .6, y, z + rnd(-r, r) * .6, 0, 0, 1); if (hypot(P.x - x, P.z - z) < r && P.y < y + 2.4) Combat.hurt(E.dmg[i] * 1.25, x - P.x, z - P.z, -1, b.f.name); },
   next(b, opts) { let k; do k = pick(opts); while (opts.length > 1 && k === b.last && chance(.75)); b.last = k; b.st = k; b.t = 0; b.n = 0; },
 
   think(i, dt) {
@@ -7659,34 +7785,34 @@ const Boss = {
 
   press(b, dt, i, q) {
     if (b.st === 'walk') { this.walk(b, dt, 5.2); this.settle(b, dt); b.tilt = damp(b.tilt, .06, 5, dt); if (b.t > b.cd) this.next(b, this.dist(b) > 9 ? ['charge', 'charge', 'puff'] : ['leap', 'puff', 'charge']); }
-    else if (b.st === 'charge') { const wait = .95; if (b.t < wait) { this.face(b, dt, 7); this.settle(b, dt); b.tilt = damp(b.tilt, -.3, 7, dt); Fx.lane(E.x[i], E.z[i], 25, 4.2, E.yaw[i], 0xff3355, .85, b.t / wait); if (chance(.5)) Fx.puff(E.x[i], E.y[i] + 2, E.z[i], rnd(-2, 2), 4, rnd(-2, 2), 0xffffff, .3, 1, .5, .6); } else { if (!b.n) { b.n = 1; Sfx.play('dash', 1); } b.tilt = damp(b.tilt, .2, 9, dt); const v = 29; E.x[i] += sin(E.yaw[i]) * v * dt; E.z[i] += cos(E.yaw[i]) * v * dt; this.settle(b, dt); b.ex -= dt; if (b.ex <= 0) { b.ex = .09; this.pools.push({ x: E.x[i], z: E.z[i], r: 2, t: 3.6, dmg: 9 }); } if (b.t > wait + .85) { b.st = 'rest'; b.t = 0; } } }
-    else if (b.st === 'leap') { if (!b.n) { b.n = 1; b.yv = 17; Sfx.play('jumpBig', .9); b.y0 = E.y[i]; } b.yv -= 20 * dt; E.y[i] += b.yv * dt; const g = T.height(E.x[i], E.z[i]); if (b.t < 1.25) { const k = min(1, 3.2 * dt); E.x[i] += (P.x - E.x[i]) * k; E.z[i] += (P.z - E.z[i]) * k; } Fx.mark(1, E.x[i], E.z[i], 4.6, 0xff3355, .9, clamp01(b.t / 1.65)); if (b.yv < 0 && E.y[i] <= g) { E.y[i] = g; b.sq = -.45; this.slam(b, 4.6); this.ring(E.x[i], E.z[i], g, 17, 13, E.dmg[i] * .8, 0xffb05a); b.st = 'rest'; b.t = 0; } }
-    else if (b.st === 'puff') { this.settle(b, dt); this.face(b, dt); b.tilt = damp(b.tilt, 0, 6, dt); if (b.t > .45 + b.n * .42) { const n = 12; for (let k = 0; k < n; k++) { const a = (k + b.n * .5) / n * TAU; Bullets.fire(E.x[i], E.y[i] + 1.2, E.z[i], sin(a), cos(a), 9, E.dmg[i] * .55, { c: 0xfff0d0, r: .42, by: 'Baron Von Press' }); } b.sq = .25; Sfx.play('steam', .8); if (++b.n > 2) { b.st = 'rest'; b.t = 0; } } }
+    else if (b.st === 'charge') { const wait = .95; if (b.t < wait) { this.face(b, dt, 7); this.settle(b, dt); b.tilt = damp(b.tilt, -.3, 7, dt); Fx.lane(E.x[i], E.z[i], 25, 4.2, E.yaw[i], 0xff3355, .85, b.t / wait); if (chance(.5)) Fx.puff(E.x[i], E.y[i] + 2, E.z[i], rnd(-2, 2), 4, rnd(-2, 2), 0xffffff, .3, 1, .5, .6); } else { if (!b.n) { b.n = 1; Sfx.at('dash', E.x[i], E.z[i], 1); } b.tilt = damp(b.tilt, .2, 9, dt); const v = 29; E.x[i] += sin(E.yaw[i]) * v * dt; E.z[i] += cos(E.yaw[i]) * v * dt; this.settle(b, dt); b.ex -= dt; if (b.ex <= 0) { b.ex = .09; this.pools.push({ x: E.x[i], z: E.z[i], r: 2, t: 3.6, dmg: 9 }); } if (b.t > wait + .85) { b.st = 'rest'; b.t = 0; } } }
+    else if (b.st === 'leap') { if (!b.n) { b.n = 1; b.yv = 17; Sfx.at('jumpBig', E.x[i], E.z[i], .9); b.y0 = E.y[i]; } b.yv -= 20 * dt; E.y[i] += b.yv * dt; const g = T.height(E.x[i], E.z[i]); if (b.t < 1.25) { const k = min(1, 3.2 * dt); E.x[i] += (P.x - E.x[i]) * k; E.z[i] += (P.z - E.z[i]) * k; } Fx.mark(1, E.x[i], E.z[i], 4.6, 0xff3355, .9, clamp01(b.t / 1.65)); if (b.yv < 0 && E.y[i] <= g) { E.y[i] = g; b.sq = -.45; this.slam(b, 4.6); this.ring(E.x[i], E.z[i], g, 17, 13, E.dmg[i] * .8, 0xffb05a); b.st = 'rest'; b.t = 0; } }
+    else if (b.st === 'puff') { this.settle(b, dt); this.face(b, dt); b.tilt = damp(b.tilt, 0, 6, dt); if (b.t > .45 + b.n * .42) { const n = 12; for (let k = 0; k < n; k++) { const a = (k + b.n * .5) / n * TAU; Bullets.fire(E.x[i], E.y[i] + 1.2, E.z[i], sin(a), cos(a), 9, E.dmg[i] * .55, { c: 0xfff0d0, r: .42, by: 'Baron Von Press' }); } b.sq = .25; Sfx.at('steam', E.x[i], E.z[i], .8); if (++b.n > 2) { b.st = 'rest'; b.t = 0; } } }
     else { this.settle(b, dt); b.tilt = damp(b.tilt, 0, 4, dt); if (chance(.3)) Fx.puff(E.x[i] + rnd(-1, 1), E.y[i] + 2.4, E.z[i] + rnd(-1, 1), 0, 2.5, 0, 0xffffff, .2, .7, .6, .5); if (b.t > 1.15) { b.st = 'walk'; b.t = 0; b.cd = rnd(.9, 1.7); } }
   },
   mother(b, dt, i) {
     b.wing += dt * (b.st === 'swoop' && b.t > 1 ? 24 : 9);
     if (b.st === 'walk') { const d = this.dist(b); this.face(b, dt); const w = E.yaw[i] + (d < 9 ? PI * .75 : .7); E.x[i] += sin(w) * 7 * dt; E.z[i] += cos(w) * 7 * dt; this.settle(b, dt); b.tilt = damp(b.tilt, 0, 4, dt); if (b.t > b.cd) this.next(b, E.alive > Quality.foes ? ['swoop', 'spiral'] : ['swoop', 'swoop', 'brood', 'spiral']); }
-    else if (b.st === 'swoop') { const w = 1; if (b.t < w) { this.face(b, dt, 7); E.y[i] = damp(E.y[i], T.height(E.x[i], E.z[i]) + 4.5, 4, dt); b.tilt = damp(b.tilt, -.4, 5, dt); Fx.lane(E.x[i], E.z[i], 32, 5, E.yaw[i], 0xff3355, .85, b.t / w); } else { if (!b.n) { b.n = 1; Sfx.play('dash', 1, .8); } b.tilt = damp(b.tilt, .35, 9, dt); E.x[i] += sin(E.yaw[i]) * 28 * dt; E.z[i] += cos(E.yaw[i]) * 28 * dt; E.y[i] = damp(E.y[i], T.height(E.x[i], E.z[i]) + .7, 9, dt); if (b.t > w + 1.15) { b.ex = (b.ex | 0) + 1; if (b.ex < 2) { b.t = 0; b.n = 0; } else { b.ex = 0; b.st = 'walk'; b.t = 0; b.cd = rnd(1.2, 2); } } } }
-    else if (b.st === 'brood') { this.settle(b, dt); this.face(b, dt); if (b.t > .5 && !b.n) { b.n = 1; b.sq = .3; Sfx.play('brood', .9); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; const j = Director.put(FI.moth, E.x[i] + cos(a) * 2.4, E.z[i] + sin(a) * 2.4, { instant: 1, y: E.y[i] + 1 }); if (j >= 0) { E.kx[j] = cos(a) * 14; E.kz[j] = sin(a) * 14; } } } if (b.t > 1.3) { b.st = 'walk'; b.t = 0; b.cd = rnd(1, 1.8); } }
-    else { this.settle(b, dt); E.yaw[i] += dt * 4; b.ex -= dt; if (b.t > .4 && b.ex <= 0) { b.ex = .085; for (let k = 0; k < 3; k++) { const a = b.t * 2.3 + k * TAU / 3; Bullets.fire(E.x[i], E.y[i], E.z[i], sin(a), cos(a), 9.5, E.dmg[i] * .5, { c: 0xffb3cc, r: .36, by: 'The Mothership' }); } if (chance(.3)) Sfx.play('pew', .4); } if (b.t > 3.1) { b.ex = 0; b.st = 'walk'; b.t = 0; b.cd = rnd(1.2, 2); } }
+    else if (b.st === 'swoop') { const w = 1; if (b.t < w) { this.face(b, dt, 7); E.y[i] = damp(E.y[i], T.height(E.x[i], E.z[i]) + 4.5, 4, dt); b.tilt = damp(b.tilt, -.4, 5, dt); Fx.lane(E.x[i], E.z[i], 32, 5, E.yaw[i], 0xff3355, .85, b.t / w); } else { if (!b.n) { b.n = 1; Sfx.at('dash', E.x[i], E.z[i], 1, .8); } b.tilt = damp(b.tilt, .35, 9, dt); E.x[i] += sin(E.yaw[i]) * 28 * dt; E.z[i] += cos(E.yaw[i]) * 28 * dt; E.y[i] = damp(E.y[i], T.height(E.x[i], E.z[i]) + .7, 9, dt); if (b.t > w + 1.15) { b.ex = (b.ex | 0) + 1; if (b.ex < 2) { b.t = 0; b.n = 0; } else { b.ex = 0; b.st = 'walk'; b.t = 0; b.cd = rnd(1.2, 2); } } } }
+    else if (b.st === 'brood') { this.settle(b, dt); this.face(b, dt); if (b.t > .5 && !b.n) { b.n = 1; b.sq = .3; Sfx.at('brood', E.x[i], E.z[i], .9); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; const j = Director.put(FI.moth, E.x[i] + cos(a) * 2.4, E.z[i] + sin(a) * 2.4, { instant: 1, y: E.y[i] + 1 }); if (j >= 0) { E.kx[j] = cos(a) * 14; E.kz[j] = sin(a) * 14; } } } if (b.t > 1.3) { b.st = 'walk'; b.t = 0; b.cd = rnd(1, 1.8); } }
+    else { this.settle(b, dt); E.yaw[i] += dt * 4; b.ex -= dt; if (b.t > .4 && b.ex <= 0) { b.ex = .085; for (let k = 0; k < 3; k++) { const a = b.t * 2.3 + k * TAU / 3; Bullets.fire(E.x[i], E.y[i], E.z[i], sin(a), cos(a), 9.5, E.dmg[i] * .5, { c: 0xffb3cc, r: .36, by: 'The Mothership' }); } if (chance(.3)) Sfx.at('pew', E.x[i], E.z[i], .4); } if (b.t > 3.1) { b.ex = 0; b.st = 'walk'; b.t = 0; b.cd = rnd(1.2, 2); } }
   },
   agitator(b, dt, i, q) {
     if (!b.rage && E.hp[i] < E.mhp[i] * .5) { b.rage = true; b.st = 'roar'; b.t = 0; b.n = 0; UI.banner('HEAVY DUTY MODE', 'It found the setting', 2.4); Sfx.play('horn', 1, 1.2); }
     b.tilt = damp(b.tilt, 0, 5, dt); b.door = damp(b.door || 0, b.st === 'cannon' || b.st === 'roar' || b.st === 'load' ? 1 : .08 + .08 * sin(Clock.t * 9), 8, dt);
     if (b.st === 'walk') { this.walk(b, dt, 5.4 * q); this.settle(b, dt); b.wob = 1; if (b.t > b.cd) this.next(b, ['hop', 'spin', 'cannon', this.dist(b) > 16 ? 'hop' : 'spin', 'load']); }
     else if (b.st === 'roar') { this.settle(b, dt); b.wob = 3; if (chance(.6)) Fx.puff(E.x[i] + rnd(-2, 2), E.y[i] + 5.5, E.z[i] + rnd(-2, 2), 0, 5, 0, 0xff6a5a, .5, 1.4, .6, .7); if (b.t > .6 && !b.n) { b.n = 1; Cam.addShake(.9); this.ring(E.x[i], E.z[i], E.y[i], 26, 15, E.dmg[i] * .7, 0xff5a5f); } if (b.t > 1.5) { b.st = 'walk'; b.t = 0; b.cd = .5; } }
-    else if (b.st === 'hop') { const T0 = 1.02 / q; if (b.t < .3) { b.sq = -.28; this.face(b, dt, 8); this.settle(b, dt); b.x0 = E.x[i]; b.z0 = E.z[i]; b.y0 = E.y[i]; const d = min(this.dist(b), 17), a = E.yaw[i]; b.tx = b.x0 + sin(a) * d + P.vx * .25; b.tz = b.z0 + cos(a) * d + P.vz * .25; } else { const k = clamp01((b.t - .3) / T0), g = T.height(b.tx, b.tz); if (b.t - dt < .3) Sfx.play('jumpBig', 1, .7); E.x[i] = lerp(b.x0, b.tx, k); E.z[i] = lerp(b.z0, b.tz, k); E.y[i] = lerp(b.y0, g, k) + sin(k * PI) * 7.5; b.tilt = sin(k * PI) * .3; Fx.mark(1, b.tx, b.tz, 5.4, 0xff3355, .95, k); if (k >= 1) { b.sq = -.42; this.slam(b, 5.4, true); this.ring(E.x[i], E.z[i], E.y[i], 23, 14 * q, E.dmg[i] * .75, 0x7fdcff); if (++b.n >= (b.rage ? 4 : 3)) { b.st = 'rest'; b.t = 0; } else b.t = .05; } } }
-    else if (b.st === 'spin') { const w = .8; b.wob = 2; if (b.t < w) { this.settle(b, dt); b.sq = sin(b.t * 40) * .06; Fx.mark(1, E.x[i], E.z[i], 12.5, 0x36b7ff, .5, b.t / w); b.jet = E.yaw[i]; } else { b.spin += dt * 9; b.jet += dt * 1.75 * q; const a = atan2(P.x - E.x[i], P.z - E.z[i]); E.x[i] += sin(a) * 4.6 * q * dt; E.z[i] += cos(a) * 4.6 * q * dt; this.settle(b, dt); E.yaw[i] = b.spin; const n = b.rage ? 4 : 3, L = 12.5; for (let k = 0; k < n; k++) { const j = b.jet + k / n * TAU, sx = sin(j), sz = cos(j), x0 = E.x[i] + sx * 2.2, z0 = E.z[i] + sz * 2.2, x1 = E.x[i] + sx * L, z1 = E.z[i] + sz * L; const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, ym = T.height(xm, zm) + .7, y0 = T.height(x0, z0) + 1, y1 = T.height(x1, z1) + .5; const c = lc(0x66d9ff); Fx.beams.raw(x0, y0, z0, .5, xm, ym, zm, .95, c[0], c[1], c[2], 0); Fx.beams.raw(xm, ym, zm, .5, x1, y1, z1, .95, c[0], c[1], c[2], 0); if (chance(.7)) { const u = rnd(.2, 1), x = lerp(x0, x1, u), z = lerp(z0, z1, u); Fx.puff(x, T.height(x, z) + .5, z, rnd(-1, 1), rnd(1, 3), rnd(-1, 1), 0xdff6ff, .2, .7, .4, .7); } const dx = P.x - E.x[i], dz = P.z - E.z[i], al = dx * sx + dz * sz, si = abs(dx * sz - dz * sx); if (al > 2 && al < L && si < .85 && P.y < T.height(P.x, P.z) + 1.05) Combat.hurt(E.dmg[i] * .7, -sz, sx, -1, b.f.name); } if (chance(.15)) Sfx.play('steam', .3); if (b.t > w + 4.2) { b.st = 'rest'; b.t = 0; } } }
+    else if (b.st === 'hop') { const T0 = 1.02 / q; if (b.t < .3) { b.sq = -.28; this.face(b, dt, 8); this.settle(b, dt); b.x0 = E.x[i]; b.z0 = E.z[i]; b.y0 = E.y[i]; const d = min(this.dist(b), 17), a = E.yaw[i]; b.tx = b.x0 + sin(a) * d + P.vx * .25; b.tz = b.z0 + cos(a) * d + P.vz * .25; } else { const k = clamp01((b.t - .3) / T0), g = T.height(b.tx, b.tz); if (b.t - dt < .3) Sfx.at('jumpBig', E.x[i], E.z[i], 1, .7); E.x[i] = lerp(b.x0, b.tx, k); E.z[i] = lerp(b.z0, b.tz, k); E.y[i] = lerp(b.y0, g, k) + sin(k * PI) * 7.5; b.tilt = sin(k * PI) * .3; Fx.mark(1, b.tx, b.tz, 5.4, 0xff3355, .95, k); if (k >= 1) { b.sq = -.42; this.slam(b, 5.4, true); this.ring(E.x[i], E.z[i], E.y[i], 23, 14 * q, E.dmg[i] * .75, 0x7fdcff); if (++b.n >= (b.rage ? 4 : 3)) { b.st = 'rest'; b.t = 0; } else b.t = .05; } } }
+    else if (b.st === 'spin') { const w = .8; b.wob = 2; if (b.t < w) { this.settle(b, dt); b.sq = sin(b.t * 40) * .06; Fx.mark(1, E.x[i], E.z[i], 12.5, 0x36b7ff, .5, b.t / w); b.jet = E.yaw[i]; } else { b.spin += dt * 9; b.jet += dt * 1.75 * q; const a = atan2(P.x - E.x[i], P.z - E.z[i]); E.x[i] += sin(a) * 4.6 * q * dt; E.z[i] += cos(a) * 4.6 * q * dt; this.settle(b, dt); E.yaw[i] = b.spin; const n = b.rage ? 4 : 3, L = 12.5; for (let k = 0; k < n; k++) { const j = b.jet + k / n * TAU, sx = sin(j), sz = cos(j), x0 = E.x[i] + sx * 2.2, z0 = E.z[i] + sz * 2.2, x1 = E.x[i] + sx * L, z1 = E.z[i] + sz * L; const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, ym = T.height(xm, zm) + .7, y0 = T.height(x0, z0) + 1, y1 = T.height(x1, z1) + .5; const c = lc(0x66d9ff); Fx.beams.raw(x0, y0, z0, .5, xm, ym, zm, .95, c[0], c[1], c[2], 0); Fx.beams.raw(xm, ym, zm, .5, x1, y1, z1, .95, c[0], c[1], c[2], 0); if (chance(.7)) { const u = rnd(.2, 1), x = lerp(x0, x1, u), z = lerp(z0, z1, u); Fx.puff(x, T.height(x, z) + .5, z, rnd(-1, 1), rnd(1, 3), rnd(-1, 1), 0xdff6ff, .2, .7, .4, .7); } const dx = P.x - E.x[i], dz = P.z - E.z[i], al = dx * sx + dz * sz, si = abs(dx * sz - dz * sx); if (al > 2 && al < L && si < .85 && P.y < T.height(P.x, P.z) + 1.05) Combat.hurt(E.dmg[i] * .7, -sz, sx, -1, b.f.name); } if (chance(.15)) Sfx.at('steam', E.x[i], E.z[i], .3); if (b.t > w + 4.2) { b.st = 'rest'; b.t = 0; } } }
     else if (b.st === 'cannon') { this.settle(b, dt); this.face(b, dt); const n = b.rage ? 15 : 9; if (b.t > .55 + b.n * .13 && b.n < n) { b.n++; b.sq = .12; const a = rnd(TAU), r = b.n % 3 === 0 ? 0 : rnd(2, 8); this.lob(E.x[i] + sin(E.yaw[i]) * 2.2, E.y[i] + 3, E.z[i] + cos(E.yaw[i]) * 2.2, P.x + P.vx * .7 + cos(a) * r, P.z + P.vz * .7 + sin(a) * r, 1.05, 3.1, E.dmg[i] * .8, pick([0xff5c9e, 0x5fb8ff, 0x7ad9a0, 0xffd23f])); Sfx.play('toss', .8, .7); } if (b.t > .7 + n * .13 + .5) { b.st = 'rest'; b.t = 0; } }
-    else if (b.st === 'load') { this.settle(b, dt); this.face(b, dt); if (b.t > .5 && !b.n) { b.n = 1; Sfx.play('brood', 1, .7); const ty = pick(['soap', 'drip', 'bunny', 'peg']); for (let k = 0; k < (b.rage ? 13 : 9); k++) { const a = E.yaw[i] + rnd(-1.1, 1.1), j = Director.put(FI[ty], E.x[i] + sin(a) * 3, E.z[i] + cos(a) * 3, { instant: 1, y: E.y[i] + 2 }); if (j >= 0) { E.kx[j] = sin(a) * rnd(8, 18); E.kz[j] = cos(a) * rnd(8, 18); E.vy[j] = rnd(5, 9); E.air[j] = 1; } } } if (b.t > 1.2) { b.st = 'walk'; b.t = 0; b.cd = .8; } }
+    else if (b.st === 'load') { this.settle(b, dt); this.face(b, dt); if (b.t > .5 && !b.n) { b.n = 1; Sfx.at('brood', E.x[i], E.z[i], 1, .7); const ty = pick(['soap', 'drip', 'bunny', 'peg']); for (let k = 0; k < (b.rage ? 13 : 9); k++) { const a = E.yaw[i] + rnd(-1.1, 1.1), j = Director.put(FI[ty], E.x[i] + sin(a) * 3, E.z[i] + cos(a) * 3, { instant: 1, y: E.y[i] + 2 }); if (j >= 0) { E.kx[j] = sin(a) * rnd(8, 18); E.kz[j] = cos(a) * rnd(8, 18); E.vy[j] = rnd(5, 9); E.air[j] = 1; } } } if (b.t > 1.2) { b.st = 'walk'; b.t = 0; b.cd = .8; } }
     else { b.wob = .3; this.settle(b, dt); if (b.t > 1.25 / q) { b.st = 'walk'; b.t = 0; b.cd = rnd(.6, 1.3) / q; } }
   },
 
   update(dt) {
     for (let k = this.rings.length - 1; k >= 0; k--) { const r = this.rings[k]; r.r += r.v * dt; const a = 1 - sstep(r.max * .7, r.max, r.r); Fx.mark(2, r.x, r.z, r.r, r.hex, 1.5 * a); Fx.mark(2, r.x, r.z, r.r * .97, 0xffffff, .9 * a); if (chance(.8)) { const t = rnd(TAU), x = r.x + cos(t) * r.r, z = r.z + sin(t) * r.r; Fx.puff(x, T.height(x, z) + .4, z, 0, 1.6, 0, r.hex, .3, .7, .3, .6 * a); } const d = hypot(P.x - r.x, P.z - r.z); if (!r.hit && a > .15 && abs(d - r.r) < .75 && P.y < T.height(P.x, P.z) + .75) { r.hit = true; Combat.hurt(r.dmg, r.x - P.x, r.z - P.z, -1, 'A shockwave'); } if (r.r > r.max) this.rings.splice(k, 1); }
     for (let k = this.pools.length - 1; k >= 0; k--) { const p = this.pools[k]; p.t -= dt; Fx.mark(4, p.x, p.z, p.r * 1.25, 0x5a1a10, min(1, p.t) * .9); Fx.mark(5, p.x, p.z, p.r * (.9 + .1 * sin(Clock.t * 9 + p.x)), 0xff7a1f, min(1, p.t) * .9); if (chance(.18)) Fx.puff(p.x + rnd(-p.r, p.r) * .6, T.height(p.x, p.z) + .2, p.z + rnd(-p.r, p.r) * .6, 0, 2.6, 0, 0xffb03a, .25, .05, .5, .9, 0, .7); if (P.ground && hypot(P.x - p.x, P.z - p.z) < p.r * .9) Combat.hurt(p.dmg, 0, 0, -1, 'Hot scorch marks'); if (p.t <= 0) this.pools.splice(k, 1); }
-    for (let k = this.arcs.length - 1; k >= 0; k--) { const a = this.arcs[k]; a.t += dt; if (a.t < 0) continue; const u = a.t / a.T; Fx.mark(1, a.tx, a.tz, a.r, 0xff3355, .8, clamp01(u)); if (u >= 1) { this.arcs.splice(k, 1); Fx.boom(a.tx, a.ty, a.tz, a.r, a.hex); Fx.burst(a.tx, a.ty + .3, a.tz, [a.hex, 0xffffff], 7, 6, 1.1, 8); Sfx.play('splat', .7); if (hypot(P.x - a.tx, P.z - a.tz) < a.r + .2 && P.y < a.ty + 2.6) Combat.hurt(a.dmg, a.tx - P.x, a.tz - P.z, -1, 'Flying laundry'); continue; } const x = lerp(a.x, a.tx, u), z = lerp(a.z, a.tz, u), y = lerp(a.y, a.ty, u) + sin(u * PI) * 7; Bullets.pool.put(x, y, z, a.t * 8, 2.3, a.hex, .1, 0, 0, a.t * 9); }
+    for (let k = this.arcs.length - 1; k >= 0; k--) { const a = this.arcs[k]; a.t += dt; if (a.t < 0) continue; const u = a.t / a.T; Fx.mark(1, a.tx, a.tz, a.r, 0xff3355, .8, clamp01(u)); if (u >= 1) { this.arcs.splice(k, 1); Fx.boom(a.tx, a.ty, a.tz, a.r, a.hex); Fx.burst(a.tx, a.ty + .3, a.tz, [a.hex, 0xffffff], 7, 6, 1.1, 8); Sfx.at('splat', a.tx, a.tz, .7); if (hypot(P.x - a.tx, P.z - a.tz) < a.r + .2 && P.y < a.ty + 2.6) Combat.hurt(a.dmg, a.tx - P.x, a.tz - P.z, -1, 'Flying laundry'); continue; } const x = lerp(a.x, a.tx, u), z = lerp(a.z, a.tz, u), y = lerp(a.y, a.ty, u) + sin(u * PI) * 7; Bullets.pool.put(x, y, z, a.t * 8, 2.3, a.hex, .1, 0, 0, a.t * 9); }
   },
   draw(i) {
     const b = this.list.find(q => q.i === i); if (!b) return; const o = this.meshes[b.k], u = o.material.uniforms, t = Clock.t; o.visible = true; const w = 1 - b.sq * .5, wob = b.wob ? sin(t * 34) * .018 * b.wob : 0;
@@ -7702,7 +7828,7 @@ const Boss = {
     const b = this.list.find(q => q.i === i); if (!b) return; const x = E.x[i], y = E.y[i], z = E.z[i], f = b.f; this.list.splice(this.list.indexOf(b), 1); this.meshes[b.k].visible = false; E.st[i] = 0; UI.boss(null); this.pools.length = this.arcs.length = this.rings.length = 0;
     Game.hitStop(.14); Cam.addShake(1); vibe(200); Sfx.play('bossDie', 1); for (let k = 0; k < 4; k++) Combat.blast(x + rnd(-2, 2), y + rnd(0, 2), z + rnd(-2, 2), 5, 30, pick(f.c), .08 + k * .12); Fx.burst(x, y + 2, z, [...f.c, 0xffe14d, 0xffffff], 44, 14, 1.8, 15);
     for (let k = 0; k < 12; k++) Drops.add(0, f.gem / 12, x, y + 1, z, 2.6); for (let k = 0; k < 14; k++) Drops.add(1, 1 + floor(Run.t / 130), x, y + 1, z, 2.8); Drops.add(2, 0, x, y, z, 1.4); Run.bosses++; Run.bossTok = (Run.bossTok || 0) + f.tok;
-    for (const q of Bullets.a) q.on = false; if (!this.list.length) Music.mood(Run.final ? 'final' : 'run'); if (b.k === 'agitator') { Run.boss++; Game.bossWin(); UI.banner('THE AGITATOR IS BROKEN', 'Out of warranty, too', 4); } else UI.banner(f.name + ' is down!', 'Grab the prize', 2.6);
+    for (const q of Bullets.a) q.on = false; const big = b.k === 'agitator'; if (big) setTimeout(() => { if (Game.run && Game.state !== 'pause') Sfx.play('win', 1); }, 1300); if (!this.list.length) Music.mood(Run.final ? 'final' : 'run', big ? 4.6 : 1.4); if (big) { Run.boss++; Game.bossWin(); UI.banner('THE AGITATOR IS BROKEN', 'Out of warranty, too', 4); } else UI.banner(f.name + ' is down!', 'Grab the prize', 2.6);
     const n = b.k === 'agitator' ? 2 : 1; for (let k = 0; k < n; k++) { const a = rnd(TAU), X = x + cos(a) * (k * 3.2), Z = z + sin(a) * (k * 3.2); World.chests.push({ x: X, y: T.height(X, Z), z: Z, yaw: rnd(TAU), open: 0, st: 0, t: 0, sh: 0, free: true, best: b.k === 'agitator' ? 2 : 1 }); }
   }
 };
@@ -7934,7 +8060,7 @@ const Items = {
     if (S.gwave && ++this.kills >= max(12, 34 - 4 * S.gwave)) { this.kills = 0; Combat.blast(P.x, P.y, P.z, 9 * S.size, 45 + Run.level * 9, 0xffd23f, .02, -1, 'gong'); }
   },
   block() { if (!S.soft || this.softCd > 0) return false; this.softCd = S.soft; Fx.label('BLOCKED!', P.x, P.y + 2.8, P.z, 0x9ff0ff, .65); Fx.puff(P.x, P.y + 1, P.z, 0, 0, 0, 0x9ff0ff, .8, 2.2, .35, .8, 1, .5); Sfx.play('block', .8); return true; },
-  revive() { if (!Run.items.phoenix) return false; Run.items.phoenix--; Run.stats(); P.hp = S.maxHp * .6; P.inv = 2.5; Combat.blast(P.x, P.y, P.z, 11, 200 + Run.level * 20, 0xff9f43, .01, -1, 'gong'); Fx.label('PHOENIX THREAD!', P.x, P.y + 3, P.z, 0xffc62b, .8, 1.8); this.dirty = true; return true; }
+  revive() { if (!Run.items.phoenix) return false; Run.items.phoenix--; Run.stats(); Sfx.play('revive', .8); P.hp = S.maxHp * .6; P.inv = 2.5; Combat.blast(P.x, P.y, P.z, 11, 200 + Run.level * 20, 0xff9f43, .01, -1, 'gong'); Fx.label('PHOENIX THREAD!', P.x, P.y + 3, P.z, 0xffc62b, .8, 1.8); this.dirty = true; return true; }
 };
 
 /* ---------- things on the ground ---------- */
@@ -8487,26 +8613,26 @@ const Game = {
   begin(hero, level, from) {
     const go = () => {
       this.scene(level, from ? from.seed : TEST && TEST.seed); this.showHero(hero); Run.reset(hero, level); Director.reset(); this.run = true; this.state = 'play'; this.after = null; this.stopT = 0; Items.danceT = 0; UI.cache = {}; UI.bq = []; UI.bt = 0; UI.e.banner.classList.remove('on'); UI.e.hint.classList.remove('on');
-      let a = 0, best = -1e9; for (let k = 0; k < 12; k++) { const t = k / 12 * TAU, s = T.height(0, 0) - T.height(sin(t) * 26, cos(t) * 26) - abs(T.height(sin(t) * 12, cos(t) * 12) - T.height(0, 0)); if (s > best) { best = s; a = t; } } P.spawn(0, 0, a); Cam.yaw = a; Cam.pitch = .46; Gfx.cam.clearViewOffset(); Cam.snap(); Input.reset(); Input.camIdle = 0; Music.inten = 1; Music.duck = 1; Music.mood('run'); UI.show(null); if (from) Resume.apply(from); else UI.banner(LEVELS[level].name, LEVELS[level].cycle + ', ten minutes on the clock', 2.6); Clock.last = performance.now(); Quality.settle();
+      let a = 0, best = -1e9; for (let k = 0; k < 12; k++) { const t = k / 12 * TAU, s = T.height(0, 0) - T.height(sin(t) * 26, cos(t) * 26) - abs(T.height(sin(t) * 12, cos(t) * 12) - T.height(0, 0)); if (s > best) { best = s; a = t; } } P.spawn(0, 0, a); Cam.yaw = a; Cam.pitch = .46; Gfx.cam.clearViewOffset(); Cam.snap(); Input.reset(); Input.camIdle = 0; Music.inten = 1; Music.duck = 1; Sfx.cut(); Music.mood('run', .25); UI.show(null); if (from) Resume.apply(from); else UI.banner(LEVELS[level].name, LEVELS[level].cycle + ', ten minutes on the clock', 2.6); Clock.last = performance.now(); Quality.settle();
     };
     if (TEST && TEST.manual) go(); else { $('loadmsg').textContent = pick(['Making a fresh pile', 'Losing the other sock', 'Adding too much soap', 'Checking the lint trap']); $('load').firstElementChild.style.transform = 'scaleX(.6)'; UI.show('boot'); this.state = 'boot'; requestAnimationFrame(() => setTimeout(go, 40)); }
   },
   toMenu() { this.run = false; this.state = 'menu'; Run.over = true; this.scene(Save.data.level); this.showHero(Save.data.hero); Music.mood('menu'); Music.duck = 1; UI.menu(); },
 
-  pause() { if (this.state !== 'play') return; Resume.save(); this.state = 'pause'; Music.duck = .35; Snd.wind(0, 0, false); UI.pause(); },
+  pause() { if (this.state !== 'play') return; Resume.save(); this.state = 'pause'; Music.duck = .35; Snd.wind(0, 0, false); Sfx.play('zip', .8); UI.pause(); },
   resume() {
     if (this.after) { const f = this.after; this.after = null; this.state = 'play'; f(); return; } if (Run.pending > 0 && !Run.over) { this.levelUp(); return; }
     this.state = 'play'; Music.duck = 1; P.inv = max(P.inv, .45); UI.show(null); Clock.last = performance.now(); Quality.settle();
   },
-  levelUp() { this.state = 'level'; Snd.wind(0, 0, false); Sfx.play('level', .9); const o = Upgrades.roll(); if (!o.length) { Run.pending = 0; Combat.heal(20); this.resume(); return; } UI.cards(o); if (o.some(c => c.r >= 3)) Sfx.play('rare', .8); },
+  levelUp() { this.state = 'level'; Music.duck = .6; Snd.wind(0, 0, false); Sfx.play('level', .9); const o = Upgrades.roll(); if (!o.length) { Run.pending = 0; Combat.heal(20); this.resume(); return; } UI.cards(o); if (o.some(c => c.r >= 3)) Sfx.play('rare', .8); },
   pick(o) { Upgrades.take(o); Run.pending = max(0, Run.pending - 1); Sfx.play(o.r >= 2 ? 'rare' : 'card', 1, 1 + o.r * .1); vibe(15); this.resume(); if (this.state === 'play') Fx.waves.push({ x: P.x, z: P.z, r0: .5, r: 4, t: .4, T: .4, hex: RAR[o.r].hex, y: P.y }); },
   openChest(c) {
-    let r = max(c.best || 0, rollRarity(c.free ? 25 : 6)); const has = q => Save.data.items.filter(i => ITEMS[i] && ITEMS[i].r === q); while (r > 0 && !has(r).length) r--; const id = pick(has(r)); Run.addItem(id); this.state = 'prize'; Snd.wind(0, 0, false); if (r >= 2) Sfx.play('rare', 1); UI.prize(id);
+    let r = max(c.best || 0, rollRarity(c.free ? 25 : 6)); const has = q => Save.data.items.filter(i => ITEMS[i] && ITEMS[i].r === q); while (r > 0 && !has(r).length) r--; const id = pick(has(r)); Run.addItem(id); this.state = 'prize'; Music.duck = .6; Snd.wind(0, 0, false); Sfx.play(r >= 3 ? 'prize' : r >= 1 ? 'rare' : 'card', 1); UI.prize(id);
   },
   openShrine(s) {
-    s.deal = s.deal || (() => { const p = DEALS.filter(d => !d.ok || d.ok()), o = []; while (o.length < 2) { const d = pick(p); if (!o.includes(d)) o.push(d); } return o; })(); this.shrine = s; this.state = 'deal'; Snd.wind(0, 0, false); Sfx.play('shrine', .9); UI.deal('Soap shrine', 'One deal. No refunds.', s.deal, 'Walk away');
+    s.deal = s.deal || (() => { const p = DEALS.filter(d => !d.ok || d.ok()), o = []; while (o.length < 2) { const d = pick(p); if (!o.includes(d)) o.push(d); } return o; })(); this.shrine = s; this.state = 'deal'; Music.duck = .6; Snd.wind(0, 0, false); Sfx.play('shrine', .9); UI.deal('Soap shrine', 'One deal. No refunds.', s.deal, 'Walk away');
   },
-  openGate(g) { this.shrine = null; this.gate = g; this.state = 'deal'; Snd.wind(0, 0, false); Sfx.play('portal', 1); UI.deal('The dryer door', 'Something large is thumping around in there.', [{ n: 'Open it', g: 'Beat The Agitator for epic prizes and tokens', w: 'You have to beat The Agitator', gate: 1 }], 'Not yet'); },
+  openGate(g) { this.shrine = null; this.gate = g; this.state = 'deal'; Tape.ready('agitator'); Music.duck = .6; Snd.wind(0, 0, false); Sfx.play('portal', 1); UI.deal('The dryer door', 'Something large is thumping around in there.', [{ n: 'Open it', g: 'Beat The Agitator for epic prizes and tokens', w: 'You have to beat The Agitator', gate: 1 }], 'Not yet'); },
   dealt(o) {
     if (o) { if (o.gate) { const g = this.gate; g.used = true; const s = { x: g.x + sin(g.yaw) * 12, z: g.z + cos(g.yaw) * 12 }; Boss.start('agitator', s.x, s.z); } else { this.shrine.used = true; if (o.f) o.f(); if (o.s) { Run.deals.push(o.s); Run.dealN.push(o.n); } Run.stats(); Sfx.play('gong', .7); Fx.boom(this.shrine.x, this.shrine.y + 1, this.shrine.z, 4, 0xc86bff); } } else Sfx.play('back', .8); this.resume();
   },
@@ -8519,7 +8645,7 @@ const Game = {
     if (!b || best) d.best[r.lv] = { t: floor(r.t), kills: r.kills, lv: r.level }; d.tokens += n; d.earned += n; d.runs++; d.kills += r.kills; return { n, best };
   },
   finish() {
-    const d = Save.data, L = LEVELS[Run.lv], { n, best } = this.record(Run), news = []; if (best) news.push('New best time on ' + L.name + '!'); Resume.drop();
+    const d = Save.data, L = LEVELS[Run.lv], { n, best } = this.record(Run), news = []; if (best) news.push('New best time on ' + L.name + '!'); Resume.drop(); Music.duck = 1; if (!Run.quit) Sfx.play(Run.boss ? 'win' : best ? 'prize' : 'over', 1); Music.mood('menu', Run.quit ? .3 : Run.boss || best ? 3.3 : 5.2);
     if (Run.boss && d.beat[Run.lv] === Run.boss && LEVELS[Run.lv + 1]) news.push(LEVELS[Run.lv + 1].name + ' is unlocked!'); const cheap = [...Object.entries(HEROES).filter(([k, h]) => !d.heroes.includes(k)).map(([, h]) => h.price), ...WID.filter(k => !d.weapons.includes(k)).map(k => WPRICE[k]), ...IID.filter(k => !d.items.includes(k)).map(k => ITEMS[k].price)]; if (cheap.some(p => p <= d.tokens)) news.push('You can afford something at the Laundromat.');
     Save.write(); this.state = 'over'; UI.results({ title: Run.quit ? 'You called it a day' : Run.t >= FINAL ? 'You outlasted the cycle!' : Run.boss ? 'Boss beaten, sock retired' : pick(['Lost in the wash', 'Hung out to dry', 'Shrunk to nothing', 'Put through the wringer']), tokens: n, news });
   },
@@ -8533,10 +8659,10 @@ const Game = {
       if (play) Resume.tick(); Grid.build(); E.update(dt); if (play) Director.update(dt); Combat.update(dt); if (play) Arms.update(dt); Boss.update(dt); Bullets.update(dt); Drops.update(dt); Items.update(dt); World.update(dt); E.draw();
       if (P.slide && P.ground && P.speed() > 6) { if (chance(.9 * Quality.fx)) Fx.dust(P.x, P.y, P.z, P.vx, P.vz); if (P.wet) Fx.puff(P.x + rnd(-.4, .4), P.y + .2, P.z + rnd(-.4, .4), P.vx * .2 + rnd(-2, 2), rnd(2, 5), P.vz * .2 + rnd(-2, 2), 0xe9fbff, .2, .7, .5, .8); }
       { const v = P.speed(), k = clamp01((v - 11) / 14), l = v || 1, rx = P.vz / l * .42, rz = -P.vx / l * .42; if (k > 0 && this.tr) for (const q of [-1, 1]) Fx.beam(this.tr[0] + this.tr[3] * q, this.tr[1], this.tr[2] + this.tr[4] * q, P.x + rx * q, P.y + .28, P.z + rz * q, P.rib ? T.level.ribB : q < 0 ? 0xffffff : HERO_LOOK[Hero.id].patch, .13 + .1 * k, .42, .75 * k, 0); this.tr = k > 0 ? [P.x, P.y + .28, P.z, rx, rz] : null; }
-      Fx.blob(P.x, P.z, .75, .42, P.ground && P.y > T.height(P.x, P.z) + .3 ? P.y : -999); this.tips(); Snd.wind(P.speed(), P.slide && P.ground, true); Music.inten = 1 + min(3.6, Run.t / 130) + (E.alive > 150 ? .4 : 0);
+      Fx.blob(P.x, P.z, .75, .42, P.ground && P.y > T.height(P.x, P.z) + .3 ? P.y : -999); this.tips(); Snd.wind(P.speed(), P.slide && P.ground, true, E.alive); Music.inten = 1 + min(3.6, Run.t / 130) + (E.alive > 150 ? .4 : 0);
       if (play && Run.pending > 0) this.levelUp(); else if (this.state === 'dead') { this.deadT -= dt; if (this.deadT <= 0) this.finish(); } UI.hud(dt);
     } else { World.update(dt); Drops.update(0); E.draw(); Fx.blob(P.x, P.z, .75, .4); }
-    Fx.update(dt); Fx.drawWaves(dt); Fx.end(); Combat.bars.end(); if (this.run) Cam.update(dt); else this.menuCam(dt); Hero.update(dt); Look.tick(); U.uFocus.value.set(P.x, P.y, P.z); Nature.update();
+    if (this.frameN % 60 === 0) Music.plan(); Fx.update(dt); Fx.drawWaves(dt); Fx.end(); Combat.bars.end(); if (this.run) Cam.update(dt); else this.menuCam(dt); Hero.update(dt); Look.tick(); U.uFocus.value.set(P.x, P.y, P.z); Nature.update();
   },
   tips() { const seen = Save.data.tips; if (Save.data.runs > 2) return; for (const [t, id, f] of TIPS) if (!seen[id] && Run.t > t && Run.t < t + 60) { if (UI.hintT > 0) return; seen[id] = 1; UI.hint(f()); return; } },
   menuCam(dt) {
@@ -8556,7 +8682,7 @@ Look.tick = function () {
 const _dv = V3();
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Resume.save(); if (Snd.c) Snd.c.suspend().catch(() => {}); } else { Clock.last = performance.now(); if (Snd.c) Snd.c.resume().catch(() => {}); } });
-if (TEST) window.__G = { Resume, Awake, DEALS, Nature, Game, P, T, Cam, Gfx, Input, Hero, U, Clock, S, LEVELS, World, THREE, EnemyGeo, WeaponGeo, PropGeo, BossGeo, objMat, Pool, E, Grid, Run, Arms, Shots, Drops, Items, Upgrades, Director, Boss, Bullets, Combat, Fx, UI, Save, Quality, Icons, Snd, Music, SFX, Sfx, FI, FOES, WID, PID, IID, ITEMS, WEAPONS, HEROES, makeWeapon, Pad, Look, Sky, IconGeo: Object.fromEntries(Object.keys(IconGeo).map(k => [k, () => IconGeo[k]().geo()])), HeroGeo: Object.fromEntries(Object.keys(HERO_LOOK).map(k => [k, () => heroGeo(k)])) };
+if (TEST) window.__G = { Resume, Awake, DEALS, Nature, Game, P, T, Cam, Gfx, Input, Hero, U, Clock, S, LEVELS, World, THREE, EnemyGeo, WeaponGeo, PropGeo, BossGeo, objMat, Pool, E, Grid, Run, Arms, Shots, Drops, Items, Upgrades, Director, Boss, Bullets, Combat, Fx, UI, Save, Quality, Icons, Snd, Music, Synth, Tape, AUDIO, SFX, Sfx, FI, FOES, WID, PID, IID, ITEMS, WEAPONS, HEROES, makeWeapon, Pad, Look, Sky, IconGeo: Object.fromEntries(Object.keys(IconGeo).map(k => [k, () => IconGeo[k]().geo()])), HeroGeo: Object.fromEntries(Object.keys(HERO_LOOK).map(k => [k, () => heroGeo(k)])) };
 Game.boot().then(() => { if (!TEST || !TEST.manual) requestAnimationFrame(t => { Clock.last = t; Game.frame(t); }); }).catch(e => {
   // Say what is wrong instead of leaving a loading bar that never fills.
   let gl = false; try { gl = !!document.createElement('canvas').getContext('webgl2'); } catch (_) { /* no 3D here */ }

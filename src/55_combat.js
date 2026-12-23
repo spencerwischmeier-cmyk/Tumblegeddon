@@ -18,7 +18,7 @@ const Combat = {
     if (src !== -1) src.dealt += min(dmg, E.hp[i] + dmg); Run.dmg += dmg;
     Fx.number(dmg, E.x[i], E.y[i] + E.h[i] + .2, E.z[i], crit, E.uid[i]);
     if (crit && chance(Fx.hot > 2 ? .15 : .5)) Fx.pow(E.x[i], E.y[i] + E.h[i] * .6, E.z[i], .75 + E.r[i] * .5, crit > 1 ? 0xff5c7a : 0xffc93c);
-    Items.onHit(i, dmg); Sfx.hit(crit);
+    Items.onHit(i, dmg); Sfx.hit(crit, E.x[i], E.z[i]);
     if (E.hp[i] <= 0) { E.kill(i, E.kx[i] + kx, E.kz[i] + kz, src); return true; } return false;
   },
   /** Sliding into foes: speed is damage. */
@@ -31,7 +31,7 @@ const Combat = {
     if (this.combo === 5) this.shout('STRIKE!', 0xffe14d); else if (this.combo === 12) this.shout('DOUBLE STRIKE!', 0xff9f43); else if (this.combo === 25) this.shout('WRECKING BALL!', 0xff5c9e); else if (this.combo > 25 && this.combo % 25 === 0) this.shout(this.combo + ' PINS!', 0x5ff0c8);
   },
   stomp(i) { const d = 14 * S.slideDmg * (1 + Run.level * .07); P.vy = 11.5; P.jumpCut = false; P.airJ = 0; Hero.squash(4); this.hit(i, d, Run.slideSrc, 0, 0); E.sq[i] = -.6; Fx.waves.push({ x: E.x[i], z: E.z[i], r0: .4, r: 2, t: .25, T: .25, hex: 0xffffff, y: E.y[i] }); Sfx.play('boing', .7, rnd(.95, 1.2)); },
-  shout(t, c) { Fx.label(t, P.x, P.y + 3.1, P.z, c, .85, 1.2); Sfx.play('cheer', .7); },
+  shout(t, c) { Fx.label(t, P.x, P.y + 3.1, P.z, c, .85, 1.2); Sfx.play('strike', 1); Sfx.play('cheer', .7); },
 
   hurt(d, dx, dz, who, by) {
     if (P.inv > 0 || Run.over || Game.state !== 'play') return;
@@ -46,7 +46,7 @@ const Combat = {
   heal(v, show = true) { if (P.hp <= 0) return; const a = min(v, S.maxHp - P.hp); if (a <= 0) return; P.hp += a; if (show && a >= 1) Fx.number(a, P.x, P.y + 2.3, P.z, 0, -3, 0x6bf58a); },
   /** Delayed blasts, so chains of explosions ripple outward instead of recursing. */
   blast(x, y, z, r, dmg, hex, delay, src = -1, sfx = 'boom') { this.later.push({ x, y, z, r, dmg, hex, t: delay, src, sfx }); },
-  doBlast(b) { Fx.boom(b.x, b.y, b.z, b.r, b.hex); Sfx.play(b.sfx, .55); const n = Grid.circle(b.x, b.z, b.r, b.y, 4); for (let k = 0; k < n; k++) { const e = Grid.out[k], dx = E.x[e] - b.x, dz = E.z[e] - b.z, l = hypot(dx, dz) || 1; this.hit(e, b.dmg, b.src, dx / l * 9, dz / l * 9); } },
+  doBlast(b) { Fx.boom(b.x, b.y, b.z, b.r, b.hex); Sfx.at(b.sfx, b.x, b.z, .55); const n = Grid.circle(b.x, b.z, b.r, b.y, 4); for (let k = 0; k < n; k++) { const e = Grid.out[k], dx = E.x[e] - b.x, dz = E.z[e] - b.z, l = hypot(dx, dz) || 1; this.hit(e, b.dmg, b.src, dx / l * 9, dz / l * 9); } },
   update(dt) {
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     for (let i = this.later.length - 1; i >= 0; i--) { const b = this.later[i]; b.t -= dt; if (b.t <= 0) { this.later.splice(i, 1); this.doBlast(b); } }

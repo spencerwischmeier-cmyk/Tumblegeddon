@@ -44,26 +44,26 @@ const Game = {
   begin(hero, level, from) {
     const go = () => {
       this.scene(level, from ? from.seed : TEST && TEST.seed); this.showHero(hero); Run.reset(hero, level); Director.reset(); this.run = true; this.state = 'play'; this.after = null; this.stopT = 0; Items.danceT = 0; UI.cache = {}; UI.bq = []; UI.bt = 0; UI.e.banner.classList.remove('on'); UI.e.hint.classList.remove('on');
-      let a = 0, best = -1e9; for (let k = 0; k < 12; k++) { const t = k / 12 * TAU, s = T.height(0, 0) - T.height(sin(t) * 26, cos(t) * 26) - abs(T.height(sin(t) * 12, cos(t) * 12) - T.height(0, 0)); if (s > best) { best = s; a = t; } } P.spawn(0, 0, a); Cam.yaw = a; Cam.pitch = .46; Gfx.cam.clearViewOffset(); Cam.snap(); Input.reset(); Input.camIdle = 0; Music.inten = 1; Music.duck = 1; Music.mood('run'); UI.show(null); if (from) Resume.apply(from); else UI.banner(LEVELS[level].name, LEVELS[level].cycle + ', ten minutes on the clock', 2.6); Clock.last = performance.now(); Quality.settle();
+      let a = 0, best = -1e9; for (let k = 0; k < 12; k++) { const t = k / 12 * TAU, s = T.height(0, 0) - T.height(sin(t) * 26, cos(t) * 26) - abs(T.height(sin(t) * 12, cos(t) * 12) - T.height(0, 0)); if (s > best) { best = s; a = t; } } P.spawn(0, 0, a); Cam.yaw = a; Cam.pitch = .46; Gfx.cam.clearViewOffset(); Cam.snap(); Input.reset(); Input.camIdle = 0; Music.inten = 1; Music.duck = 1; Sfx.cut(); Music.mood('run', .25); UI.show(null); if (from) Resume.apply(from); else UI.banner(LEVELS[level].name, LEVELS[level].cycle + ', ten minutes on the clock', 2.6); Clock.last = performance.now(); Quality.settle();
     };
     if (TEST && TEST.manual) go(); else { $('loadmsg').textContent = pick(['Making a fresh pile', 'Losing the other sock', 'Adding too much soap', 'Checking the lint trap']); $('load').firstElementChild.style.transform = 'scaleX(.6)'; UI.show('boot'); this.state = 'boot'; requestAnimationFrame(() => setTimeout(go, 40)); }
   },
   toMenu() { this.run = false; this.state = 'menu'; Run.over = true; this.scene(Save.data.level); this.showHero(Save.data.hero); Music.mood('menu'); Music.duck = 1; UI.menu(); },
 
-  pause() { if (this.state !== 'play') return; Resume.save(); this.state = 'pause'; Music.duck = .35; Snd.wind(0, 0, false); UI.pause(); },
+  pause() { if (this.state !== 'play') return; Resume.save(); this.state = 'pause'; Music.duck = .35; Snd.wind(0, 0, false); Sfx.play('zip', .8); UI.pause(); },
   resume() {
     if (this.after) { const f = this.after; this.after = null; this.state = 'play'; f(); return; } if (Run.pending > 0 && !Run.over) { this.levelUp(); return; }
     this.state = 'play'; Music.duck = 1; P.inv = max(P.inv, .45); UI.show(null); Clock.last = performance.now(); Quality.settle();
   },
-  levelUp() { this.state = 'level'; Snd.wind(0, 0, false); Sfx.play('level', .9); const o = Upgrades.roll(); if (!o.length) { Run.pending = 0; Combat.heal(20); this.resume(); return; } UI.cards(o); if (o.some(c => c.r >= 3)) Sfx.play('rare', .8); },
+  levelUp() { this.state = 'level'; Music.duck = .6; Snd.wind(0, 0, false); Sfx.play('level', .9); const o = Upgrades.roll(); if (!o.length) { Run.pending = 0; Combat.heal(20); this.resume(); return; } UI.cards(o); if (o.some(c => c.r >= 3)) Sfx.play('rare', .8); },
   pick(o) { Upgrades.take(o); Run.pending = max(0, Run.pending - 1); Sfx.play(o.r >= 2 ? 'rare' : 'card', 1, 1 + o.r * .1); vibe(15); this.resume(); if (this.state === 'play') Fx.waves.push({ x: P.x, z: P.z, r0: .5, r: 4, t: .4, T: .4, hex: RAR[o.r].hex, y: P.y }); },
   openChest(c) {
-    let r = max(c.best || 0, rollRarity(c.free ? 25 : 6)); const has = q => Save.data.items.filter(i => ITEMS[i] && ITEMS[i].r === q); while (r > 0 && !has(r).length) r--; const id = pick(has(r)); Run.addItem(id); this.state = 'prize'; Snd.wind(0, 0, false); if (r >= 2) Sfx.play('rare', 1); UI.prize(id);
+    let r = max(c.best || 0, rollRarity(c.free ? 25 : 6)); const has = q => Save.data.items.filter(i => ITEMS[i] && ITEMS[i].r === q); while (r > 0 && !has(r).length) r--; const id = pick(has(r)); Run.addItem(id); this.state = 'prize'; Music.duck = .6; Snd.wind(0, 0, false); Sfx.play(r >= 3 ? 'prize' : r >= 1 ? 'rare' : 'card', 1); UI.prize(id);
   },
   openShrine(s) {
-    s.deal = s.deal || (() => { const p = DEALS.filter(d => !d.ok || d.ok()), o = []; while (o.length < 2) { const d = pick(p); if (!o.includes(d)) o.push(d); } return o; })(); this.shrine = s; this.state = 'deal'; Snd.wind(0, 0, false); Sfx.play('shrine', .9); UI.deal('Soap shrine', 'One deal. No refunds.', s.deal, 'Walk away');
+    s.deal = s.deal || (() => { const p = DEALS.filter(d => !d.ok || d.ok()), o = []; while (o.length < 2) { const d = pick(p); if (!o.includes(d)) o.push(d); } return o; })(); this.shrine = s; this.state = 'deal'; Music.duck = .6; Snd.wind(0, 0, false); Sfx.play('shrine', .9); UI.deal('Soap shrine', 'One deal. No refunds.', s.deal, 'Walk away');
   },
-  openGate(g) { this.shrine = null; this.gate = g; this.state = 'deal'; Snd.wind(0, 0, false); Sfx.play('portal', 1); UI.deal('The dryer door', 'Something large is thumping around in there.', [{ n: 'Open it', g: 'Beat The Agitator for epic prizes and tokens', w: 'You have to beat The Agitator', gate: 1 }], 'Not yet'); },
+  openGate(g) { this.shrine = null; this.gate = g; this.state = 'deal'; Tape.ready('agitator'); Music.duck = .6; Snd.wind(0, 0, false); Sfx.play('portal', 1); UI.deal('The dryer door', 'Something large is thumping around in there.', [{ n: 'Open it', g: 'Beat The Agitator for epic prizes and tokens', w: 'You have to beat The Agitator', gate: 1 }], 'Not yet'); },
   dealt(o) {
     if (o) { if (o.gate) { const g = this.gate; g.used = true; const s = { x: g.x + sin(g.yaw) * 12, z: g.z + cos(g.yaw) * 12 }; Boss.start('agitator', s.x, s.z); } else { this.shrine.used = true; if (o.f) o.f(); if (o.s) { Run.deals.push(o.s); Run.dealN.push(o.n); } Run.stats(); Sfx.play('gong', .7); Fx.boom(this.shrine.x, this.shrine.y + 1, this.shrine.z, 4, 0xc86bff); } } else Sfx.play('back', .8); this.resume();
   },
@@ -76,7 +76,7 @@ const Game = {
     if (!b || best) d.best[r.lv] = { t: floor(r.t), kills: r.kills, lv: r.level }; d.tokens += n; d.earned += n; d.runs++; d.kills += r.kills; return { n, best };
   },
   finish() {
-    const d = Save.data, L = LEVELS[Run.lv], { n, best } = this.record(Run), news = []; if (best) news.push('New best time on ' + L.name + '!'); Resume.drop();
+    const d = Save.data, L = LEVELS[Run.lv], { n, best } = this.record(Run), news = []; if (best) news.push('New best time on ' + L.name + '!'); Resume.drop(); Music.duck = 1; if (!Run.quit) Sfx.play(Run.boss ? 'win' : best ? 'prize' : 'over', 1); Music.mood('menu', Run.quit ? .3 : Run.boss || best ? 3.3 : 5.2);
     if (Run.boss && d.beat[Run.lv] === Run.boss && LEVELS[Run.lv + 1]) news.push(LEVELS[Run.lv + 1].name + ' is unlocked!'); const cheap = [...Object.entries(HEROES).filter(([k, h]) => !d.heroes.includes(k)).map(([, h]) => h.price), ...WID.filter(k => !d.weapons.includes(k)).map(k => WPRICE[k]), ...IID.filter(k => !d.items.includes(k)).map(k => ITEMS[k].price)]; if (cheap.some(p => p <= d.tokens)) news.push('You can afford something at the Laundromat.');
     Save.write(); this.state = 'over'; UI.results({ title: Run.quit ? 'You called it a day' : Run.t >= FINAL ? 'You outlasted the cycle!' : Run.boss ? 'Boss beaten, sock retired' : pick(['Lost in the wash', 'Hung out to dry', 'Shrunk to nothing', 'Put through the wringer']), tokens: n, news });
   },
@@ -90,10 +90,10 @@ const Game = {
       if (play) Resume.tick(); Grid.build(); E.update(dt); if (play) Director.update(dt); Combat.update(dt); if (play) Arms.update(dt); Boss.update(dt); Bullets.update(dt); Drops.update(dt); Items.update(dt); World.update(dt); E.draw();
       if (P.slide && P.ground && P.speed() > 6) { if (chance(.9 * Quality.fx)) Fx.dust(P.x, P.y, P.z, P.vx, P.vz); if (P.wet) Fx.puff(P.x + rnd(-.4, .4), P.y + .2, P.z + rnd(-.4, .4), P.vx * .2 + rnd(-2, 2), rnd(2, 5), P.vz * .2 + rnd(-2, 2), 0xe9fbff, .2, .7, .5, .8); }
       { const v = P.speed(), k = clamp01((v - 11) / 14), l = v || 1, rx = P.vz / l * .42, rz = -P.vx / l * .42; if (k > 0 && this.tr) for (const q of [-1, 1]) Fx.beam(this.tr[0] + this.tr[3] * q, this.tr[1], this.tr[2] + this.tr[4] * q, P.x + rx * q, P.y + .28, P.z + rz * q, P.rib ? T.level.ribB : q < 0 ? 0xffffff : HERO_LOOK[Hero.id].patch, .13 + .1 * k, .42, .75 * k, 0); this.tr = k > 0 ? [P.x, P.y + .28, P.z, rx, rz] : null; }
-      Fx.blob(P.x, P.z, .75, .42, P.ground && P.y > T.height(P.x, P.z) + .3 ? P.y : -999); this.tips(); Snd.wind(P.speed(), P.slide && P.ground, true); Music.inten = 1 + min(3.6, Run.t / 130) + (E.alive > 150 ? .4 : 0);
+      Fx.blob(P.x, P.z, .75, .42, P.ground && P.y > T.height(P.x, P.z) + .3 ? P.y : -999); this.tips(); Snd.wind(P.speed(), P.slide && P.ground, true, E.alive); Music.inten = 1 + min(3.6, Run.t / 130) + (E.alive > 150 ? .4 : 0);
       if (play && Run.pending > 0) this.levelUp(); else if (this.state === 'dead') { this.deadT -= dt; if (this.deadT <= 0) this.finish(); } UI.hud(dt);
     } else { World.update(dt); Drops.update(0); E.draw(); Fx.blob(P.x, P.z, .75, .4); }
-    Fx.update(dt); Fx.drawWaves(dt); Fx.end(); Combat.bars.end(); if (this.run) Cam.update(dt); else this.menuCam(dt); Hero.update(dt); Look.tick(); U.uFocus.value.set(P.x, P.y, P.z); Nature.update();
+    if (this.frameN % 60 === 0) Music.plan(); Fx.update(dt); Fx.drawWaves(dt); Fx.end(); Combat.bars.end(); if (this.run) Cam.update(dt); else this.menuCam(dt); Hero.update(dt); Look.tick(); U.uFocus.value.set(P.x, P.y, P.z); Nature.update();
   },
   tips() { const seen = Save.data.tips; if (Save.data.runs > 2) return; for (const [t, id, f] of TIPS) if (!seen[id] && Run.t > t && Run.t < t + 60) { if (UI.hintT > 0) return; seen[id] = 1; UI.hint(f()); return; } },
   menuCam(dt) {
@@ -113,7 +113,7 @@ Look.tick = function () {
 const _dv = V3();
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Resume.save(); if (Snd.c) Snd.c.suspend().catch(() => {}); } else { Clock.last = performance.now(); if (Snd.c) Snd.c.resume().catch(() => {}); } });
-if (TEST) window.__G = { Resume, Awake, DEALS, Nature, Game, P, T, Cam, Gfx, Input, Hero, U, Clock, S, LEVELS, World, THREE, EnemyGeo, WeaponGeo, PropGeo, BossGeo, objMat, Pool, E, Grid, Run, Arms, Shots, Drops, Items, Upgrades, Director, Boss, Bullets, Combat, Fx, UI, Save, Quality, Icons, Snd, Music, SFX, Sfx, FI, FOES, WID, PID, IID, ITEMS, WEAPONS, HEROES, makeWeapon, Pad, Look, Sky, IconGeo: Object.fromEntries(Object.keys(IconGeo).map(k => [k, () => IconGeo[k]().geo()])), HeroGeo: Object.fromEntries(Object.keys(HERO_LOOK).map(k => [k, () => heroGeo(k)])) };
+if (TEST) window.__G = { Resume, Awake, DEALS, Nature, Game, P, T, Cam, Gfx, Input, Hero, U, Clock, S, LEVELS, World, THREE, EnemyGeo, WeaponGeo, PropGeo, BossGeo, objMat, Pool, E, Grid, Run, Arms, Shots, Drops, Items, Upgrades, Director, Boss, Bullets, Combat, Fx, UI, Save, Quality, Icons, Snd, Music, Synth, Tape, AUDIO, SFX, Sfx, FI, FOES, WID, PID, IID, ITEMS, WEAPONS, HEROES, makeWeapon, Pad, Look, Sky, IconGeo: Object.fromEntries(Object.keys(IconGeo).map(k => [k, () => IconGeo[k]().geo()])), HeroGeo: Object.fromEntries(Object.keys(HERO_LOOK).map(k => [k, () => heroGeo(k)])) };
 Game.boot().then(() => { if (!TEST || !TEST.manual) requestAnimationFrame(t => { Clock.last = t; Game.frame(t); }); }).catch(e => {
   // Say what is wrong instead of leaving a loading bar that never fills.
   let gl = false; try { gl = !!document.createElement('canvas').getContext('webgl2'); } catch (_) { /* no 3D here */ }

@@ -40,7 +40,7 @@ const Director = {
     if (this.acc >= .22) { this.acc = 0; let n = min(floor(this.budget), ceil(this.want() - E.alive)); while (n-- > 0) { this.budget--; const s = this.spot(); this.put(this.type(), s.x, s.z); } }
     this.elite -= dt; if (this.elite <= 0) { this.elite = max(14, 48 - t / 20) * rnd(.85, 1.15); const s = this.spot(); this.put(this.type(), s.x, s.z, { elite: 1 }); }
     if (t >= FINAL) {
-      if (!Run.final) { Run.final = true; UI.banner('FINAL SPIN', 'It only gets worse from here', 4); Sfx.play('final', 1); Music.mood('final'); Cam.addShake(.8); }
+      if (!Run.final) { Run.final = true; UI.banner('FINAL SPIN', 'It only gets worse from here', 4); Sfx.play('final', 1); Music.mood('final', 2.1); Cam.addShake(.8); }
       Look.doom = damp(Look.doom, 1, .8, dt); this.fin -= dt; if (this.fin <= 0) { this.fin = max(6, 22 - (t - FINAL) / 14); if (t > FINAL + 12) for (let k = 0; k < 1 + floor((t - FINAL) / 40); k++) { const s = this.spot(); this.put(this.type(), s.x, s.z, { elite: 1 }); } }
     }
   }

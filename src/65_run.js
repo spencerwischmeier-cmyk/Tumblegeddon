@@ -92,7 +92,7 @@ const Items = {
     if (S.gwave && ++this.kills >= max(12, 34 - 4 * S.gwave)) { this.kills = 0; Combat.blast(P.x, P.y, P.z, 9 * S.size, 45 + Run.level * 9, 0xffd23f, .02, -1, 'gong'); }
   },
   block() { if (!S.soft || this.softCd > 0) return false; this.softCd = S.soft; Fx.label('BLOCKED!', P.x, P.y + 2.8, P.z, 0x9ff0ff, .65); Fx.puff(P.x, P.y + 1, P.z, 0, 0, 0, 0x9ff0ff, .8, 2.2, .35, .8, 1, .5); Sfx.play('block', .8); return true; },
-  revive() { if (!Run.items.phoenix) return false; Run.items.phoenix--; Run.stats(); P.hp = S.maxHp * .6; P.inv = 2.5; Combat.blast(P.x, P.y, P.z, 11, 200 + Run.level * 20, 0xff9f43, .01, -1, 'gong'); Fx.label('PHOENIX THREAD!', P.x, P.y + 3, P.z, 0xffc62b, .8, 1.8); this.dirty = true; return true; }
+  revive() { if (!Run.items.phoenix) return false; Run.items.phoenix--; Run.stats(); Sfx.play('revive', .8); P.hp = S.maxHp * .6; P.inv = 2.5; Combat.blast(P.x, P.y, P.z, 11, 200 + Run.level * 20, 0xff9f43, .01, -1, 'gong'); Fx.label('PHOENIX THREAD!', P.x, P.y + 3, P.z, 0xffc62b, .8, 1.8); this.dirty = true; return true; }
 };
 
 /* ---------- things on the ground ---------- */

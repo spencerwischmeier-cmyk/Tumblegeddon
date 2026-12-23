@@ -1,0 +1,18 @@
+// How loud does every sound and tune really come out? Rendered through the game's own mixer.
+import { web } from './web.mjs'; import fs from 'fs';
+const { page, errs, close } = await web(); await page.waitForFunction(() => window.__G && __G.Game.state === 'menu', null, { timeout: 60000 }); await page.evaluate(() => __G.Snd.wake()); await page.waitForFunction(() => __G.Tape.clips, null, { timeout: 30000 });
+const py = fs.readFileSync('tools/audio.py', 'utf8'), want = {}; for (const m of py.matchAll(/L\['(~?\w+)'\] = \((-?[\d.]+), ([\d.]+),/g)) want[m[1]] = [+m[2], +m[3]];
+const r = await page.evaluate(async ({ want }) => {
+  const { Snd, Tape, AUDIO, Save, Music } = __G; Music.stop(); const real = Snd.c, out = { fmt: Tape.fmt, shift: Tape.shift, dur: Tape.clips.duration, sfx: {}, mus: {} }; Save.data.set.sfx = .8; Save.data.set.music = .55; const go = Music.start; Music.start = () => {};
+  const rig = (secs) => { const c = new OfflineAudioContext(2, 48000 * secs, 48000); Snd.c = c; Snd.build(c, c.destination); Snd.levels(); return c; };
+  const stat = b => { const L = b.getChannelData(0), R = b.getChannelData(1), n = 4800; let pk = 0, best = 0, acc = 0; const q = new Float32Array(L.length); for (let i = 0; i < L.length; i++) { const a = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (a > pk) pk = a; q[i] = (L[i] * L[i] + R[i] * R[i]) / 2; } for (let i = 0; i < q.length; i++) { acc += q[i]; if (i >= n) acc -= q[i - n]; if (acc > best) best = acc; } return [10 * Math.log10(best / n + 1e-12), 20 * Math.log10(pk + 1e-9)]; };
+  for (const [n, takes] of Object.entries(AUDIO.sfx.at)) { const v = (want[n] || [0, 1])[1]; out.sfx[n] = []; for (const k of takes) { const c = rig(Math.ceil(k[1] + 1)); c.suspend(.3).then(() => { Snd.clip(k, v, 1, 0); c.resume(); }); out.sfx[n].push(stat(await c.startRendering()).map(x => +x.toFixed(1))); } }
+  window.__wav = {};
+  for (const s of Object.keys(AUDIO.music)) { const c0 = new OfflineAudioContext(2, 48000, 48000); Snd.c = c0; const i = Math.min(3, AUDIO.music[s].d.length - 2), b = await Tape.piece(s, i), c = rig(Math.floor(AUDIO.music[s].d[i])); const src = c.createBufferSource(); src.buffer = b; src.connect(Snd.deck); src.start(.0); const o = await c.startRendering(); out.mus[s] = stat(o).map(x => +x.toFixed(1)); const a = new Int16Array(o.length * 2), L = o.getChannelData(0), R = o.getChannelData(1); for (let k = 0; k < o.length; k++) { a[k * 2] = L[k] * 32767; a[k * 2 + 1] = R[k] * 32767; } let t = ''; const u = new Uint8Array(a.buffer); for (let k = 0; k < u.length; k += 32768) t += String.fromCharCode(...u.subarray(k, k + 32768)); __wav[s] = btoa(t); }
+  Snd.c = real; Music.start = go; return out;
+}, { want });
+console.log('format', r.fmt, 'shift', r.shift, 'strip', r.dur.toFixed(2)); const off = [];
+for (const [n, v] of Object.entries(r.sfx)) { const t = (want[n] || [0])[0]; off.push(v[0][0] - t); console.log(n.padEnd(9), 'want', String(t).padStart(6), ' got', v.map(x => `${x[0]} (peak ${x[1]})`).join('  ')); }
+off.sort((a, b) => a - b); console.log('median difference', off[off.length >> 1].toFixed(1), 'dB');
+import { execFileSync, spawnSync } from 'child_process'; for (const s of Object.keys(r.mus)) { const b = Buffer.from(await page.evaluate(k => __wav[k], s), 'base64'); fs.writeFileSync('/tmp/m.raw', b); const e = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', '/tmp/m.raw', '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8' }).stderr; console.log('tune', s.padEnd(9), 'LUFS', [...e.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop()[1], 'peak', r.mus[s][1]); }
+console.log(errs.slice(0, 5)); await close();
