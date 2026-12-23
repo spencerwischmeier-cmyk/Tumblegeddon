@@ -5087,7 +5087,7 @@ const U = {
   uShadow: { value: null },
   uShP: { value: new THREE.Vector4(0, 1 / 2048, 1, .06) },  // strength, texel, soft, normal offset
   uDirect: { value: 1 },                                    // 1 = tone-map in the material, 0 = post pass does it
-  uGrade: { value: new THREE.Vector4(1.08, 1.04, 1, 0) },   // saturation, contrast, exposure
+  uGrade: { value: new THREE.Vector4(1.08, 1.04, 1, 0) },   // saturation, contrast, exposure, depth (richer middle tones)
   uTint: { value: V3(1, 1, 1) }, uShade: { value: V3() }, uGlow: { value: V3(1, 1, 1) },   // overall tint, colour of the darks, colour of the lights
   uZen: { value: V3(.05, .35, .85) }, uHor: { value: V3(.6, .84, 1) },                     // sky colours, also seen in reflections
   uWeave: { value: null }, uKnit: { value: null }, uMat: { value: null }, uFold: { value: null }, uAO: { value: null }, uNoise: { value: null }, uHeight: { value: null }, uSplat: { value: null },
@@ -5106,7 +5106,7 @@ vec3 tone(vec3 c){
   float x=min(c.r,min(c.g,c.b)), o=x<.08?x-6.25*x*x:.04; c-=o;
   float p=max(c.r,max(c.g,c.b));
   if(p>.76){ float d=.24, np=1.-d*d/(p+d-.76); c*=np/p; c=mix(c,vec3(np),1.-1./(.15*(p-np)+1.)); }
-  c=pow(max(c,0.),vec3(.4545));
+  c=pow(max(c,0.),vec3(.4545+uGrade.w));
   float l=dot(c,vec3(.299,.587,.114));
   c=(mix(vec3(l),c,uGrade.x)-.5)*uGrade.y+.5;
   c=c*mix(vec3(1.),uGlow,l)+uShade*(1.-l)*(1.-l);
@@ -5173,7 +5173,7 @@ vec3 lit(vec3 alb, vec3 n, vec3 w, float code, float sh, float ao, vec3 gnd, flo
   float nv=max(dot(n,v),0.), fr=1.-nv; fr*=fr*fr;
   float sw=max(sh,(soft-.3)*1.1*smoothstep(.25,-.1,nl));                       // soft things let light bleed past their own shadow line
   vec3 amb=mix(gnd,uSkyCol,n.y*.5+.5)*ao, c=alb*(uSunCol*wrap*sw+amb);
-  c+=(alb*.7+.08)*fr*fuzz*(1.-gl)*(uSkyCol*.55+uSunCol*.35*sh*max(nl,0.))*ao;    // fuzz at grazing angles
+  c+=(alb*.75+.04)*fr*fuzz*(1.-gl)*(uSkyCol*.55+uSunCol*.35*sh*max(nl,0.))*ao;    // fuzz at grazing angles
   float back=max(dot(-v,uSunDir),0.); back*=back; c+=alb*uSunCol*back*back*fr*fuzz*.55*ao;     // rim of light when the sun is behind
   if(gl>.01){
     vec3 h=normalize(v+uSunDir), r=reflect(-v,n); float sp=pow(max(dot(n,h),0.),10.+gl*150.);
@@ -6460,7 +6460,7 @@ const Gfx = {
   farCam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900),
 
   /* ---------- picture finishing ---------- */
-  post: false, msaa: 0,
+  post: false, msaa: 0, glowAt: 1.3,      // only light above this glows
   initPost() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.fsq = new THREE.Mesh(g); this.fsq.frustumCulled = false; this.fsS = new THREE.Scene(); this.fsS.add(this.fsq); this.fsC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const vs = 'varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', mk = (fs, un) => new THREE.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: fs, depthTest: false, depthWrite: false });
@@ -6475,7 +6475,7 @@ const Gfx = {
         if(fx.x>.01){ float r=dot(c,c)*fx.x; vec3 s=o; for(int i=1;i<6;i++) s+=S(u-c*r*float(i)*.13); o=s/6.; }
         o+=texture(blm,u).rgb*fx.y; o*=1.-fx.z*smoothstep(.25,1.05,length(c*vec2(1.12,1.))*1.35);
         o=tone(o); float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); gl_FragColor=vec4(o+(n-.5)/200.,1.); }`,
-      { tex: { value: null }, blm: { value: null }, fx: { value: new THREE.Vector4(0, .42, .3, 0) }, px: { value: new THREE.Vector4() }, aa: { value: 0 }, uGrade: U.uGrade, uTint: U.uTint, uShade: U.uShade, uGlow: U.uGlow });
+      { tex: { value: null }, blm: { value: null }, fx: { value: new THREE.Vector4(0, .32, .3, 0) }, px: { value: new THREE.Vector4() }, aa: { value: 0 }, uGrade: U.uGrade, uTint: U.uTint, uShade: U.uShade, uGlow: U.uGlow });
   },
   sizePost() {
     if (!this.mFin) return; for (const t of this.rts || []) t.dispose(); this.rts = []; if (!this.post) return; const W = max(8, floor(this.w * this.dpr)), H = max(8, floor(this.h * this.dpr)), hdr = this.hdr || (this.hdr = this.pickFormat()), mk = (w, h, o = {}) => { const t = new THREE.WebGLRenderTarget(max(2, w), max(2, h), { ...hdr, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, ...o }); this.rts.push(t); return t; };
@@ -6492,7 +6492,7 @@ const Gfx = {
     if (this.shSize && (this.fr = (this.fr | 0) + 1) % this.shEvery === 0) this.shadowPass(); U.uDirect.value = this.post ? 0 : 1; this.tiles(this.cam, (o, v) => { o.visible = v; });
     r.setRenderTarget(this.post ? this.main : null); r.setClearColor(0x88bbee, 1); r.clear(); r.render(this.scene, this.cam); this.calls = r.info.render.calls; this.tris = r.info.render.triangles; if (!this.post) return;
     const D = this.dn, mD = this.mDown.uniforms, mU = this.mUp.uniforms, F = this.mFin.uniforms; let src = this.main;
-    D.forEach(([a], i) => { mD.tex.value = src.texture; mD.px.value.set((i ? .5 : 1) / src.width, (i ? .5 : 1) / src.height, i ? 0 : 1.05, 0); this.quad(this.mDown, a); src = a; });
+    D.forEach(([a], i) => { mD.tex.value = src.texture; mD.px.value.set((i ? .5 : 1) / src.width, (i ? .5 : 1) / src.height, i ? 0 : this.glowAt, 0); this.quad(this.mDown, a); src = a; });
     let lo = D[D.length - 1][0]; for (let i = D.length - 2; i >= 0; i--) { mU.tex.value = D[i][0].texture; mU.lo.value = lo.texture; mU.px.value.set(1 / lo.width, 1 / lo.height, 0, 1.05); this.quad(this.mUp, D[i][1]); lo = D[i][1]; }
     F.tex.value = this.main.texture; F.blm.value = lo.texture; F.px.value.set(.5 / this.main.width, .5 / this.main.height, clamp(((devicePixelRatio || 1) / this.dpr - 1) * .4, 0, .3), 0); F.aa.value = this.msaa ? 0 : 1; F.fx.value.x = Game.run ? sstep(.5, 1, Cam.fovK) * .95 : 0; this.quad(this.mFin, null);
   }
@@ -6752,11 +6752,11 @@ const LEVELS = [
     hard: 1, pay: 1, pattern: 'quilt', patch: 9.5, repeat: 1, puff: .5, stitch: 1, flat: .5, fold: [.06, .34, 0], mist: .012, shade: [-.012, .004, .035], glow: [1.03, 1.01, .97],
     A: [0x74c95f, 0x57b873, 0x93cf52, 0x46ad87, 0xbfd04f, 0x62bd97, 0xf7c95a, 0xf5937a],
     B: [0x8ad877, 0x6cc987, 0xa8dc69, 0x5cc09b, 0xd0dd6c, 0x7ccdac, 0xffdb87, 0xffae97],
-    cliff: [0xf09a96, 0xf6cb80, 0x86c5e3, 0xf3efe0, 0xb29ad6, 0x78c4a4],
+    cliff: [0xea8f8b, 0xf0c274, 0x7dbcdc, 0xeadfc6, 0xa98fd0, 0x6fbb9b],
     thread: 0xfff6dc, ribA: 0xff3f8e, ribB: 0xff86bb, snow: 0, snowCol: 0xffffff,
-    sun: [.52, .62, .36], sunCol: [2.35, 2.12, 1.72], sky: [.56, .74, 1.02], gnd: [.46, .44, .34],
-    fog: 0xaadcfa, fogSun: 0xfff0cc, zenith: 0x2f8fe8, horizon: 0xb9e6ff, cloud: 0xffffff, dens: .0046, clouds: .34,
-    grade: [1.1, 1.05, 1.0], tint: [1.0, 1.0, .985], water: true, waterCol: 0x46c9e2, lint: 0xb79ad8, tuft: [0x5fc46a, 0xb8e26a], tuftK: [.62, 1.18, .42, .1],
+    sun: [.52, .62, .36], sunny: .56, sunCol: [2.35, 2.12, 1.72], sky: [.56, .74, 1.02], gnd: [.46, .44, .34],
+    fog: 0x86c2ee, fogSun: 0xffe9bd, zenith: 0x2f8fe8, horizon: 0xa5dafb, cloud: 0xffffff, dens: .0033, clouds: .34,
+    grade: [1.12, 1.05, .92, .05], tint: [1.0, 1.0, .985], water: true, waterCol: 0x46c9e2, lint: 0xb79ad8, tuft: [0x5fc46a, 0xb8e26a], tuftK: [.62, 1.18, .42, .1],
     height(x, z, a, b, c) {
       let h = a(x / 118, z / 118) * 15 + a(x / 53 + 7, z / 53 - 3) * 5.6 + b(x / 24, z / 24) * 1.3;
       const w = lerp(.035, .6, sstep(-.35, .45, c(x / 44, z / 44)));
@@ -6771,9 +6771,9 @@ const LEVELS = [
     B: [0x5a80bd, 0x4d72ae, 0x6a90c9, 0x456aa6, 0x7ca3d6, 0x567cb8, 0x92b4de, 0xd79a5a],
     cliff: [0x2b4576, 0x365793, 0x4a70ae, 0x243b68, 0x5a82bd, 0xb5763a],
     thread: 0xf5a53a, ribA: 0xf7b51c, ribB: 0xffe07a, snow: 0, snowCol: 0xffffff,
-    sun: [-.62, .42, .3], sunCol: [2.75, 1.78, 1.02], sky: [.62, .56, .86], gnd: [.52, .38, .32],
-    fog: 0xf0b186, fogSun: 0xffd98c, zenith: 0x4059c4, horizon: 0xffc08c, cloud: 0xffd9c0, dens: .0050, clouds: .2,
-    grade: [1.1, 1.06, 1.02], tint: [1.03, .99, .97], water: false, waterCol: 0x6fd8e8, lint: 0xe58fb0, tuft: [0xffc266, 0xffe3a0], tuftK: [.7, 1.1, .92, .55],
+    sun: [-.62, .42, .3], sunny: .62, sunCol: [2.75, 1.78, 1.02], sky: [.62, .56, .86], gnd: [.52, .38, .32],
+    fog: 0xe3a076, fogSun: 0xffcf80, zenith: 0x4059c4, horizon: 0xf9b37c, cloud: 0xffd9c0, dens: .0041, clouds: .2,
+    grade: [1.1, 1.06, .99, .015], tint: [1.03, .99, .97], water: false, waterCol: 0x6fd8e8, lint: 0xe58fb0, tuft: [0xffc266, 0xffe3a0], tuftK: [.7, 1.1, .92, .55],
     height(x, z, a, b, c) {
       let h = a(x / 130, z / 130) * 10 + a(x / 48 + 3, z / 48) * 3.6 + b(x / 22, z / 22) * .9;
       const w = lerp(.03, .55, sstep(-.2, .5, c(x / 50, z / 50))), m = b(x / 78 + 5, z / 78 + 19);
@@ -6788,10 +6788,10 @@ const LEVELS = [
     A: [0xb8303c, 0xa92935, 0xc23a44, 0x2f7254, 0xb8303c, 0x2c5878, 0xa92935, 0xc23a44],
     B: [0x4a1420, 0x43121d, 0x521823, 0x143a2a, 0x4a1420, 0x142c40, 0x43121d, 0x521823],
     cliff: [0x8e2430, 0x6f1b27, 0xb8303c, 0x2f7254, 0x541420, 0xd9c7a8],
-    thread: 0xf3e3b4, ribA: 0x2fc6f2, ribB: 0xb5f0ff, snow: 1, snowCol: 0xe3e8fa,
-    sun: [.35, .38, -.6], sunCol: [2.3, 1.72, 1.42], sky: [.52, .62, 1.22], gnd: [.4, .36, .58],
-    fog: 0xc9a9d9, fogSun: 0xffc7d2, zenith: 0x2a2f7d, horizon: 0xf1b4d3, cloud: 0xf3dcf2, dens: .0050, clouds: .22,
-    grade: [1.08, 1.05, 1.03], tint: [1.0, .985, 1.03], water: false, waterCol: 0x9be7ff, lint: 0x8fb4e8, tuft: [0xdfe6ff, 0xffffff], tuftK: [1.0, 1.12, .7, .3],
+    thread: 0xf3e3b4, ribA: 0x2fc6f2, ribB: 0xb5f0ff, snow: 1, snowCol: 0xd3daf2,
+    sun: [.35, .38, -.6], sunny: .57, sunCol: [2.3, 1.72, 1.42], sky: [.52, .62, 1.22], gnd: [.4, .36, .58],
+    fog: 0xab8fca, fogSun: 0xf7b6c6, zenith: 0x2a2f7d, horizon: 0xe0a2c8, cloud: 0xf3dcf2, dens: .0037, clouds: .22,
+    grade: [1.1, 1.06, .92, .05], tint: [1.0, .985, 1.03], water: false, waterCol: 0x9be7ff, lint: 0x8fb4e8, tuft: [0xdfe6ff, 0xffffff], tuftK: [1.0, 1.12, .7, .3],
     height(x, z, a, b, c) {
       const r = 1 - abs(a(x / 92 + 9, z / 92 + 4));
       let h = r * r * 25 - 10 + a(x / 170, z / 170) * 12 + b(x / 40, z / 40) * 3 + c(x / 20, z / 20) * .8;
@@ -6802,7 +6802,7 @@ const LEVELS = [
 ];
 
 /* one place to balance light against the tone curve */
-for (const L of LEVELS) { L.sunCol = L.sunCol.map(v => v * .66); L.sky = L.sky.map(v => v * .52); L.gnd = L.gnd.map(v => v * .52); }
+for (const L of LEVELS) { L.sunCol = L.sunCol.map(v => v * L.sunny); L.sky = L.sky.map(v => v * .52); L.gnd = L.gnd.map(v => v * .52); }
 
 /* ---------- patterns: 8 square cloth tiles per level, stored as a texture array ----------
    r = mix between the patch's two colours, g = stitching, b = puffiness, a = fine variation */
@@ -7162,7 +7162,7 @@ void main(){
   if(uDetail>.5&&dist<34.){ vec4 w=texture(uWeave,vW.xz*.85); float k=(1.-smoothstep(10.,34.,dist))*(1.-cl*.6)*(1.-rib*.7); alb*=1.+(w.r-.5)*.36*k; nn.xz+=(w.ba-.5)*.5*k; }
   nn=normalize(nn);
   float sh=shadowTap(vS1,vS2)*vO2.y;
-  vec3 c=lit(alb,nn,vW,gloss,sh,ao,uGndCol,snowK>.5?.4:.26,1.);
+  vec3 c=lit(alb,nn,vW,gloss,sh,ao,uGndCol,snowK>.5?.4:.26,.45);
   if(snowK>.2&&dist<46.){ vec2 g=vW.xz*9., gi=floor(g); float r=h21(gi); c+=step(.985,r)*smoothstep(.42,.05,length(fract(g)-.5))*pow(.5+.5*sin(r*900.+dot(cameraPosition.xz,vec2(2.1,1.7))),6.)*uSunCol*3.6*sh*snowK*(1.-dist/46.); }
   gl_FragColor=vec4(finish(mix(c,vG.rgb,vG.a)),1.);
 #endif
@@ -7187,7 +7187,7 @@ const Look = {
     m.uQ.value.set(1 / L.patch, L.repeat, L.puff, L.stitch); m.uSnow.value = L.snow; m.uFlat.value = L.flat; m.uFo.value.set(...L.fold); m.uStrata.value = lerp(T.hMin, min(T.hMax, 30), .42);
     U.uSunDir.value.set(...L.sun).normalize(); U.uSunCol.value.set(...L.sunCol); U.uSkyCol.value.set(...L.sky); U.uGndCol.value.set(...L.gnd);
     U.uFogCol.value.copy(v3(L.fog)); U.uFogSun.value.copy(v3(L.fogSun)); U.uFog.value.x = L.dens; U.uCloud.value.x = L.clouds;
-    U.uGrade.value.set(L.grade[0], L.grade[1], L.grade[2], 0); U.uTint.value.set(...L.tint); U.uShade.value.set(...L.shade); U.uGlow.value.set(...L.glow); U.uFog.value.z = lerp(T.hMin, min(T.hMax, 30), .3); U.uFog.value.w = L.mist;
+    U.uGrade.value.set(...L.grade); U.uTint.value.set(...L.tint); U.uShade.value.set(...L.shade); U.uGlow.value.set(...L.glow); U.uFog.value.z = lerp(T.hMin, min(T.hMax, 30), .3); U.uFog.value.w = L.mist;
     Sky.apply(L);
   }
 };
@@ -9276,7 +9276,7 @@ const Game = {
 /** The sky curdles when the final spin starts. */
 Look.tick = function () {
   const k = Look.doom, L = T.level; if (Sky.u) Sky.u.uDoom.value = k; if (k <= .001 && !this.was) return; this.was = k > .001; const mixV = (u, hex, t) => u.value.copy(v3(hex)).lerp(_dv.set(.34, .05, .13), t); mixV(U.uFogCol, L.fog, k * .8); mixV(U.uFogSun, L.fogSun, k * .6);
-  U.uSunCol.value.set(...L.sunCol).lerp(_dv.set(2.2, .95, .8), k * .7); U.uSkyCol.value.set(...L.sky).lerp(_dv.set(.72, .34, .62), k * .7);
+  U.uSunCol.value.set(...L.sunCol).lerp(_dv.set(1.62, .72, .62), k * .7); U.uSkyCol.value.set(...L.sky).lerp(_dv.set(.44, .23, .42), k * .7);
 };
 const _dv = V3();
 

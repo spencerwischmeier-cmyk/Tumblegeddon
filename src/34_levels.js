@@ -7,11 +7,11 @@ const LEVELS = [
     hard: 1, pay: 1, pattern: 'quilt', patch: 9.5, repeat: 1, puff: .5, stitch: 1, flat: .5, fold: [.06, .34, 0], mist: .012, shade: [-.012, .004, .035], glow: [1.03, 1.01, .97],
     A: [0x74c95f, 0x57b873, 0x93cf52, 0x46ad87, 0xbfd04f, 0x62bd97, 0xf7c95a, 0xf5937a],
     B: [0x8ad877, 0x6cc987, 0xa8dc69, 0x5cc09b, 0xd0dd6c, 0x7ccdac, 0xffdb87, 0xffae97],
-    cliff: [0xf09a96, 0xf6cb80, 0x86c5e3, 0xf3efe0, 0xb29ad6, 0x78c4a4],
+    cliff: [0xea8f8b, 0xf0c274, 0x7dbcdc, 0xeadfc6, 0xa98fd0, 0x6fbb9b],
     thread: 0xfff6dc, ribA: 0xff3f8e, ribB: 0xff86bb, snow: 0, snowCol: 0xffffff,
-    sun: [.52, .62, .36], sunCol: [2.35, 2.12, 1.72], sky: [.56, .74, 1.02], gnd: [.46, .44, .34],
-    fog: 0xaadcfa, fogSun: 0xfff0cc, zenith: 0x2f8fe8, horizon: 0xb9e6ff, cloud: 0xffffff, dens: .0046, clouds: .34,
-    grade: [1.1, 1.05, 1.0], tint: [1.0, 1.0, .985], water: true, waterCol: 0x46c9e2, lint: 0xb79ad8, tuft: [0x5fc46a, 0xb8e26a], tuftK: [.62, 1.18, .42, .1],
+    sun: [.52, .62, .36], sunny: .56, sunCol: [2.35, 2.12, 1.72], sky: [.56, .74, 1.02], gnd: [.46, .44, .34],
+    fog: 0x86c2ee, fogSun: 0xffe9bd, zenith: 0x2f8fe8, horizon: 0xa5dafb, cloud: 0xffffff, dens: .0033, clouds: .34,
+    grade: [1.12, 1.05, .92, .05], tint: [1.0, 1.0, .985], water: true, waterCol: 0x46c9e2, lint: 0xb79ad8, tuft: [0x5fc46a, 0xb8e26a], tuftK: [.62, 1.18, .42, .1],
     height(x, z, a, b, c) {
       let h = a(x / 118, z / 118) * 15 + a(x / 53 + 7, z / 53 - 3) * 5.6 + b(x / 24, z / 24) * 1.3;
       const w = lerp(.035, .6, sstep(-.35, .45, c(x / 44, z / 44)));
@@ -26,9 +26,9 @@ const LEVELS = [
     B: [0x5a80bd, 0x4d72ae, 0x6a90c9, 0x456aa6, 0x7ca3d6, 0x567cb8, 0x92b4de, 0xd79a5a],
     cliff: [0x2b4576, 0x365793, 0x4a70ae, 0x243b68, 0x5a82bd, 0xb5763a],
     thread: 0xf5a53a, ribA: 0xf7b51c, ribB: 0xffe07a, snow: 0, snowCol: 0xffffff,
-    sun: [-.62, .42, .3], sunCol: [2.75, 1.78, 1.02], sky: [.62, .56, .86], gnd: [.52, .38, .32],
-    fog: 0xf0b186, fogSun: 0xffd98c, zenith: 0x4059c4, horizon: 0xffc08c, cloud: 0xffd9c0, dens: .0050, clouds: .2,
-    grade: [1.1, 1.06, 1.02], tint: [1.03, .99, .97], water: false, waterCol: 0x6fd8e8, lint: 0xe58fb0, tuft: [0xffc266, 0xffe3a0], tuftK: [.7, 1.1, .92, .55],
+    sun: [-.62, .42, .3], sunny: .62, sunCol: [2.75, 1.78, 1.02], sky: [.62, .56, .86], gnd: [.52, .38, .32],
+    fog: 0xe3a076, fogSun: 0xffcf80, zenith: 0x4059c4, horizon: 0xf9b37c, cloud: 0xffd9c0, dens: .0041, clouds: .2,
+    grade: [1.1, 1.06, .99, .015], tint: [1.03, .99, .97], water: false, waterCol: 0x6fd8e8, lint: 0xe58fb0, tuft: [0xffc266, 0xffe3a0], tuftK: [.7, 1.1, .92, .55],
     height(x, z, a, b, c) {
       let h = a(x / 130, z / 130) * 10 + a(x / 48 + 3, z / 48) * 3.6 + b(x / 22, z / 22) * .9;
       const w = lerp(.03, .55, sstep(-.2, .5, c(x / 50, z / 50))), m = b(x / 78 + 5, z / 78 + 19);
@@ -43,10 +43,10 @@ const LEVELS = [
     A: [0xb8303c, 0xa92935, 0xc23a44, 0x2f7254, 0xb8303c, 0x2c5878, 0xa92935, 0xc23a44],
     B: [0x4a1420, 0x43121d, 0x521823, 0x143a2a, 0x4a1420, 0x142c40, 0x43121d, 0x521823],
     cliff: [0x8e2430, 0x6f1b27, 0xb8303c, 0x2f7254, 0x541420, 0xd9c7a8],
-    thread: 0xf3e3b4, ribA: 0x2fc6f2, ribB: 0xb5f0ff, snow: 1, snowCol: 0xe3e8fa,
-    sun: [.35, .38, -.6], sunCol: [2.3, 1.72, 1.42], sky: [.52, .62, 1.22], gnd: [.4, .36, .58],
-    fog: 0xc9a9d9, fogSun: 0xffc7d2, zenith: 0x2a2f7d, horizon: 0xf1b4d3, cloud: 0xf3dcf2, dens: .0050, clouds: .22,
-    grade: [1.08, 1.05, 1.03], tint: [1.0, .985, 1.03], water: false, waterCol: 0x9be7ff, lint: 0x8fb4e8, tuft: [0xdfe6ff, 0xffffff], tuftK: [1.0, 1.12, .7, .3],
+    thread: 0xf3e3b4, ribA: 0x2fc6f2, ribB: 0xb5f0ff, snow: 1, snowCol: 0xd3daf2,
+    sun: [.35, .38, -.6], sunny: .57, sunCol: [2.3, 1.72, 1.42], sky: [.52, .62, 1.22], gnd: [.4, .36, .58],
+    fog: 0xab8fca, fogSun: 0xf7b6c6, zenith: 0x2a2f7d, horizon: 0xe0a2c8, cloud: 0xf3dcf2, dens: .0037, clouds: .22,
+    grade: [1.1, 1.06, .92, .05], tint: [1.0, .985, 1.03], water: false, waterCol: 0x9be7ff, lint: 0x8fb4e8, tuft: [0xdfe6ff, 0xffffff], tuftK: [1.0, 1.12, .7, .3],
     height(x, z, a, b, c) {
       const r = 1 - abs(a(x / 92 + 9, z / 92 + 4));
       let h = r * r * 25 - 10 + a(x / 170, z / 170) * 12 + b(x / 40, z / 40) * 3 + c(x / 20, z / 20) * .8;
@@ -57,7 +57,7 @@ const LEVELS = [
 ];
 
 /* one place to balance light against the tone curve */
-for (const L of LEVELS) { L.sunCol = L.sunCol.map(v => v * .66); L.sky = L.sky.map(v => v * .52); L.gnd = L.gnd.map(v => v * .52); }
+for (const L of LEVELS) { L.sunCol = L.sunCol.map(v => v * L.sunny); L.sky = L.sky.map(v => v * .52); L.gnd = L.gnd.map(v => v * .52); }
 
 /* ---------- patterns: 8 square cloth tiles per level, stored as a texture array ----------
    r = mix between the patch's two colours, g = stitching, b = puffiness, a = fine variation */

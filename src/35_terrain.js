@@ -305,7 +305,7 @@ void main(){
   if(uDetail>.5&&dist<34.){ vec4 w=texture(uWeave,vW.xz*.85); float k=(1.-smoothstep(10.,34.,dist))*(1.-cl*.6)*(1.-rib*.7); alb*=1.+(w.r-.5)*.36*k; nn.xz+=(w.ba-.5)*.5*k; }
   nn=normalize(nn);
   float sh=shadowTap(vS1,vS2)*vO2.y;
-  vec3 c=lit(alb,nn,vW,gloss,sh,ao,uGndCol,snowK>.5?.4:.26,1.);
+  vec3 c=lit(alb,nn,vW,gloss,sh,ao,uGndCol,snowK>.5?.4:.26,.45);
   if(snowK>.2&&dist<46.){ vec2 g=vW.xz*9., gi=floor(g); float r=h21(gi); c+=step(.985,r)*smoothstep(.42,.05,length(fract(g)-.5))*pow(.5+.5*sin(r*900.+dot(cameraPosition.xz,vec2(2.1,1.7))),6.)*uSunCol*3.6*sh*snowK*(1.-dist/46.); }
   gl_FragColor=vec4(finish(mix(c,vG.rgb,vG.a)),1.);
 #endif
@@ -330,7 +330,7 @@ const Look = {
     m.uQ.value.set(1 / L.patch, L.repeat, L.puff, L.stitch); m.uSnow.value = L.snow; m.uFlat.value = L.flat; m.uFo.value.set(...L.fold); m.uStrata.value = lerp(T.hMin, min(T.hMax, 30), .42);
     U.uSunDir.value.set(...L.sun).normalize(); U.uSunCol.value.set(...L.sunCol); U.uSkyCol.value.set(...L.sky); U.uGndCol.value.set(...L.gnd);
     U.uFogCol.value.copy(v3(L.fog)); U.uFogSun.value.copy(v3(L.fogSun)); U.uFog.value.x = L.dens; U.uCloud.value.x = L.clouds;
-    U.uGrade.value.set(L.grade[0], L.grade[1], L.grade[2], 0); U.uTint.value.set(...L.tint); U.uShade.value.set(...L.shade); U.uGlow.value.set(...L.glow); U.uFog.value.z = lerp(T.hMin, min(T.hMax, 30), .3); U.uFog.value.w = L.mist;
+    U.uGrade.value.set(...L.grade); U.uTint.value.set(...L.tint); U.uShade.value.set(...L.shade); U.uGlow.value.set(...L.glow); U.uFog.value.z = lerp(T.hMin, min(T.hMax, 30), .3); U.uFog.value.w = L.mist;
     Sky.apply(L);
   }
 };

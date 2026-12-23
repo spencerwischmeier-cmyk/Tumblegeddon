@@ -91,7 +91,7 @@ const Gfx = {
   farCam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900),
 
   /* ---------- picture finishing ---------- */
-  post: false, msaa: 0,
+  post: false, msaa: 0, glowAt: 1.3,      // only light above this glows
   initPost() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.fsq = new THREE.Mesh(g); this.fsq.frustumCulled = false; this.fsS = new THREE.Scene(); this.fsS.add(this.fsq); this.fsC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const vs = 'varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }', mk = (fs, un) => new THREE.ShaderMaterial({ uniforms: un, vertexShader: vs, fragmentShader: fs, depthTest: false, depthWrite: false });
@@ -106,7 +106,7 @@ const Gfx = {
         if(fx.x>.01){ float r=dot(c,c)*fx.x; vec3 s=o; for(int i=1;i<6;i++) s+=S(u-c*r*float(i)*.13); o=s/6.; }
         o+=texture(blm,u).rgb*fx.y; o*=1.-fx.z*smoothstep(.25,1.05,length(c*vec2(1.12,1.))*1.35);
         o=tone(o); float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); gl_FragColor=vec4(o+(n-.5)/200.,1.); }`,
-      { tex: { value: null }, blm: { value: null }, fx: { value: new THREE.Vector4(0, .42, .3, 0) }, px: { value: new THREE.Vector4() }, aa: { value: 0 }, uGrade: U.uGrade, uTint: U.uTint, uShade: U.uShade, uGlow: U.uGlow });
+      { tex: { value: null }, blm: { value: null }, fx: { value: new THREE.Vector4(0, .32, .3, 0) }, px: { value: new THREE.Vector4() }, aa: { value: 0 }, uGrade: U.uGrade, uTint: U.uTint, uShade: U.uShade, uGlow: U.uGlow });
   },
   sizePost() {
     if (!this.mFin) return; for (const t of this.rts || []) t.dispose(); this.rts = []; if (!this.post) return; const W = max(8, floor(this.w * this.dpr)), H = max(8, floor(this.h * this.dpr)), hdr = this.hdr || (this.hdr = this.pickFormat()), mk = (w, h, o = {}) => { const t = new THREE.WebGLRenderTarget(max(2, w), max(2, h), { ...hdr, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, ...o }); this.rts.push(t); return t; };
@@ -123,7 +123,7 @@ const Gfx = {
     if (this.shSize && (this.fr = (this.fr | 0) + 1) % this.shEvery === 0) this.shadowPass(); U.uDirect.value = this.post ? 0 : 1; this.tiles(this.cam, (o, v) => { o.visible = v; });
     r.setRenderTarget(this.post ? this.main : null); r.setClearColor(0x88bbee, 1); r.clear(); r.render(this.scene, this.cam); this.calls = r.info.render.calls; this.tris = r.info.render.triangles; if (!this.post) return;
     const D = this.dn, mD = this.mDown.uniforms, mU = this.mUp.uniforms, F = this.mFin.uniforms; let src = this.main;
-    D.forEach(([a], i) => { mD.tex.value = src.texture; mD.px.value.set((i ? .5 : 1) / src.width, (i ? .5 : 1) / src.height, i ? 0 : 1.05, 0); this.quad(this.mDown, a); src = a; });
+    D.forEach(([a], i) => { mD.tex.value = src.texture; mD.px.value.set((i ? .5 : 1) / src.width, (i ? .5 : 1) / src.height, i ? 0 : this.glowAt, 0); this.quad(this.mDown, a); src = a; });
     let lo = D[D.length - 1][0]; for (let i = D.length - 2; i >= 0; i--) { mU.tex.value = D[i][0].texture; mU.lo.value = lo.texture; mU.px.value.set(1 / lo.width, 1 / lo.height, 0, 1.05); this.quad(this.mUp, D[i][1]); lo = D[i][1]; }
     F.tex.value = this.main.texture; F.blm.value = lo.texture; F.px.value.set(.5 / this.main.width, .5 / this.main.height, clamp(((devicePixelRatio || 1) / this.dpr - 1) * .4, 0, .3), 0); F.aa.value = this.msaa ? 0 : 1; F.fx.value.x = Game.run ? sstep(.5, 1, Cam.fovK) * .95 : 0; this.quad(this.mFin, null);
   }

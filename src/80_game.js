@@ -111,7 +111,7 @@ const Game = {
 /** The sky curdles when the final spin starts. */
 Look.tick = function () {
   const k = Look.doom, L = T.level; if (Sky.u) Sky.u.uDoom.value = k; if (k <= .001 && !this.was) return; this.was = k > .001; const mixV = (u, hex, t) => u.value.copy(v3(hex)).lerp(_dv.set(.34, .05, .13), t); mixV(U.uFogCol, L.fog, k * .8); mixV(U.uFogSun, L.fogSun, k * .6);
-  U.uSunCol.value.set(...L.sunCol).lerp(_dv.set(2.2, .95, .8), k * .7); U.uSkyCol.value.set(...L.sky).lerp(_dv.set(.72, .34, .62), k * .7);
+  U.uSunCol.value.set(...L.sunCol).lerp(_dv.set(1.62, .72, .62), k * .7); U.uSkyCol.value.set(...L.sky).lerp(_dv.set(.44, .23, .42), k * .7);
 };
 const _dv = V3();
 

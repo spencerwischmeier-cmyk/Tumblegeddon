@@ -14,7 +14,7 @@ const U = {
   uShadow: { value: null },
   uShP: { value: new THREE.Vector4(0, 1 / 2048, 1, .06) },  // strength, texel, soft, normal offset
   uDirect: { value: 1 },                                    // 1 = tone-map in the material, 0 = post pass does it
-  uGrade: { value: new THREE.Vector4(1.08, 1.04, 1, 0) },   // saturation, contrast, exposure
+  uGrade: { value: new THREE.Vector4(1.08, 1.04, 1, 0) },   // saturation, contrast, exposure, depth (richer middle tones)
   uTint: { value: V3(1, 1, 1) }, uShade: { value: V3() }, uGlow: { value: V3(1, 1, 1) },   // overall tint, colour of the darks, colour of the lights
   uZen: { value: V3(.05, .35, .85) }, uHor: { value: V3(.6, .84, 1) },                     // sky colours, also seen in reflections
   uWeave: { value: null }, uKnit: { value: null }, uMat: { value: null }, uFold: { value: null }, uAO: { value: null }, uNoise: { value: null }, uHeight: { value: null }, uSplat: { value: null },
@@ -33,7 +33,7 @@ vec3 tone(vec3 c){
   float x=min(c.r,min(c.g,c.b)), o=x<.08?x-6.25*x*x:.04; c-=o;
   float p=max(c.r,max(c.g,c.b));
   if(p>.76){ float d=.24, np=1.-d*d/(p+d-.76); c*=np/p; c=mix(c,vec3(np),1.-1./(.15*(p-np)+1.)); }
-  c=pow(max(c,0.),vec3(.4545));
+  c=pow(max(c,0.),vec3(.4545+uGrade.w));
   float l=dot(c,vec3(.299,.587,.114));
   c=(mix(vec3(l),c,uGrade.x)-.5)*uGrade.y+.5;
   c=c*mix(vec3(1.),uGlow,l)+uShade*(1.-l)*(1.-l);
@@ -100,7 +100,7 @@ vec3 lit(vec3 alb, vec3 n, vec3 w, float code, float sh, float ao, vec3 gnd, flo
   float nv=max(dot(n,v),0.), fr=1.-nv; fr*=fr*fr;
   float sw=max(sh,(soft-.3)*1.1*smoothstep(.25,-.1,nl));                       // soft things let light bleed past their own shadow line
   vec3 amb=mix(gnd,uSkyCol,n.y*.5+.5)*ao, c=alb*(uSunCol*wrap*sw+amb);
-  c+=(alb*.7+.08)*fr*fuzz*(1.-gl)*(uSkyCol*.55+uSunCol*.35*sh*max(nl,0.))*ao;    // fuzz at grazing angles
+  c+=(alb*.75+.04)*fr*fuzz*(1.-gl)*(uSkyCol*.55+uSunCol*.35*sh*max(nl,0.))*ao;    // fuzz at grazing angles
   float back=max(dot(-v,uSunDir),0.); back*=back; c+=alb*uSunCol*back*back*fr*fuzz*.55*ao;     // rim of light when the sun is behind
   if(gl>.01){
     vec3 h=normalize(v+uSunDir), r=reflect(-v,n); float sp=pow(max(dot(n,h),0.),10.+gl*150.);
