@@ -6,11 +6,29 @@
    --------------------------------------------------------------- */
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const Snd = {
-  c: null, sfx: null, mus: null, noise: null, live: 0,
+  c: null, sfx: null, mus: null, noise: null, blank: null, live: 0,
+  /**
+   * An iPhone treats the sound of a web page like a ringtone, so the ringer switch turns it off. Saying that this page
+   * plays the way a music app does gets it past the switch. The price is that music from other apps stops, as it does for a music app.
+   */
+  route() {
+    if (!APPLE) return; const s = Save.data.set, on = s.loud && s.sfx + s.music > 0, type = on ? 'playback' : 'ambient'; let told = false;
+    try { const a = navigator.audioSession; if (a) { if (a.type !== type) a.type = type; told = a.type === type; } } catch (_) { /* not allowed here */ }
+    if (told || !on || document.hidden) { if (this.blank) this.blank.pause(); return; }
+    // Older iPhones, and a game shown inside another page, have no say in it. There an open player with nothing on it has the same effect.
+    if (!this.blank) {
+      const n = 88200, v = new DataView(new ArrayBuffer(44 + n * 2)), w = (at, t) => { for (let i = 0; i < 4; i++) v.setUint8(at + i, t.charCodeAt(i)); }; w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      const a = this.blank = new Audio(URL.createObjectURL(new Blob([v], { type: 'audio/wav' }))); a.loop = true; a.title = 'Tumblegeddon'; a.disableRemotePlayback = true; a.setAttribute('x-webkit-airplay', 'deny');
+    }
+    if (this.blank.paused) { const p = this.blank.play(); if (p) p.catch(() => {}); }
+  },
   /** Must be called from a tap or key press the first time. */
   wake() {
+    this.route();
     if (this.c) { if (this.c.state !== 'running' && !document.hidden) this.c.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; let c; try { c = new AC({ latencyHint: 'interactive' }); if (c.sampleRate > 50000) { c.close(); c = new AC({ latencyHint: 'interactive', sampleRate: 48000 }); } this.c = c; } catch (_) { return; }
+    // a call, an alarm or a voice assistant takes the sound away for a moment: ask for it back
+    const back = () => { if (c.state === 'running' || document.hidden) return; c.resume().catch(() => {}); setTimeout(back, 1500); }; c.addEventListener('statechange', () => { if (c.state === 'interrupted') setTimeout(back, 400); });
     this.build(c, c.destination); this.levels(); Tape.open(); Music.start(); if (c.state !== 'running') c.resume().catch(() => {});
   },
   build(c, out) {
@@ -24,7 +42,7 @@ const Snd = {
     /* wind that rises with your speed */
     const w = c.createBufferSource(); w.buffer = n; w.loop = true; const wf = this.windF = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 500; wf.Q.value = .8; const g = this.windG = G(0); w.connect(wf); wf.connect(g); g.connect(this.sfx); w.start(); this.loops = {};
   },
-  levels() { if (!this.c) return; const s = Save.data.set, t = this.c.currentTime; this.sfx.gain.setTargetAtTime(s.sfx * 1.25 * MIX.sfx, t, .02); this.mus.gain.setTargetAtTime(s.music / .55 * MIX.music, t, .05); if (s.music > 0) Music.start(); else Music.stop(); Tape.strip(); },
+  levels() { if (!this.c) return; this.route(); const s = Save.data.set, t = this.c.currentTime; this.sfx.gain.setTargetAtTime(s.sfx * 1.25 * MIX.sfx, t, .02); this.mus.gain.setTargetAtTime(s.music / .55 * MIX.music, t, .05); if (s.music > 0) Music.start(); else Music.stop(); Tape.strip(); },
   /** The steady sounds: air rushing past, cloth rubbing along, and the mutter of a crowd. */
   wind(speed, slide, on, crowd = 0) {
     if (!this.c) return; const t = this.c.currentTime, k = on ? clamp01((speed - 7) / 24) : 0; this.windG.gain.setTargetAtTime(k * (slide ? .17 : .12), t, .08); this.windF.frequency.setTargetAtTime(380 + k * 1500, t, .1);

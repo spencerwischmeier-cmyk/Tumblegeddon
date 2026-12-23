@@ -21,7 +21,7 @@ node build.mjs https://tumblegeddon.onrender.com/
 
 That rebuilds `site/`, plus `build/game.html`, the same game as a single page with its recordings in `build/audio/`. `build/claude/` is the copy for the private Claude page, with MP3 only. Commit `site/` and push to `main`, and Render updates the live page. Installed copies pick up the new version the next time they are opened.
 
-The music and sounds are loaded from the `audio` folder next to the page. If they cannot be fetched, the game plays its own synthesised versions.
+The music and sounds are loaded from the `audio` folder next to the page. If they cannot be fetched, the game plays its own synthesised versions. On an iPhone the game asks to play the way a music app does, so the ringer switch does not mute it; Options has a switch for that. `node test/ringer.mjs` checks the request, not the switch itself.
 
 The tests need Playwright (`npm install --no-save playwright`), then run `npm test`.
 

@@ -115,7 +115,7 @@ Look.tick = function () {
 };
 const _dv = V3();
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Resume.save(); if (Snd.c) Snd.c.suspend().catch(() => {}); } else { Clock.last = performance.now(); if (Snd.c) Snd.c.resume().catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Resume.save(); if (Snd.c) { Snd.c.suspend().catch(() => {}); Snd.route(); } } else { Clock.last = performance.now(); if (Snd.c) { Snd.route(); Snd.c.resume().catch(() => {}); } } });
 if (TEST) window.__G = { Resume, Awake, DEALS, Nature, Game, P, T, Cam, Gfx, Input, Hero, U, Clock, S, LEVELS, World, THREE, EnemyGeo, WeaponGeo, PropGeo, BossGeo, objMat, Pool, E, Grid, Run, Arms, Shots, Drops, Items, Upgrades, Director, Boss, Bullets, Combat, Fx, UI, Save, Quality, Icons, Snd, Music, Synth, Tape, AUDIO, SFX, Sfx, FI, FOES, WID, PID, IID, ITEMS, WEAPONS, HEROES, makeWeapon, Pad, Look, Sky, IconGeo: Object.fromEntries(Object.keys(IconGeo).map(k => [k, () => IconGeo[k]().geo()])), HeroGeo: Object.fromEntries(Object.keys(HERO_LOOK).map(k => [k, () => heroGeo(k)])) };
 Game.boot().then(() => { if (!TEST || !TEST.manual) requestAnimationFrame(t => { Clock.last = t; Game.frame(t); }); }).catch(e => {
   // Say what is wrong instead of leaving a loading bar that never fills.

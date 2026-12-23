@@ -4759,7 +4759,7 @@ const Save = {
   fresh: () => ({
     v: 1, rev: 0, tokens: 0, earned: 0, hero: 'tubbs', level: 0, heroes: ['tubbs'], weapons: WID.filter(k => !WPRICE[k]),
     items: IID.filter(k => !ITEMS[k].price), beat: [0, 0, 0], best: [null, null, null], runs: 0, kills: 0, wins: 0, tips: {}, pad: null,
-    set: { sfx: .8, music: .55, sens: 1, assist: 1.1, shake: 1, nums: true, vibe: true, invert: false, swap: false, quality: 'auto', fps: false, cap: true, awake: true, hud: 1, full: !PC && /Android/.test(navigator.userAgent) }
+    set: { sfx: .8, music: .55, loud: true, sens: 1, assist: 1.1, shake: 1, nums: true, vibe: true, invert: false, swap: false, quality: 'auto', fps: false, cap: true, awake: true, hud: 1, full: !PC && /Android/.test(navigator.userAgent) }
   }),
   merge(a) { const d = this.fresh(); if (!a || typeof a !== 'object') return d; for (const k in d) if (k === 'pad') d.pad = a.pad && Array.isArray(a.pad.x) ? a.pad : null; else if (a[k] !== undefined && typeof a[k] === typeof d[k]) d[k] = k === 'set' ? { ...d.set, ...a.set } : a[k]; for (const k of ['heroes', 'weapons', 'items']) d[k] = [...new Set([...this.fresh()[k], ...(Array.isArray(a[k]) ? a[k] : [])])]; return d; },
   load() { let raw = null; try { raw = JSON.parse(localStorage.getItem(this.KEY)); } catch (_) { /* storage blocked or empty */ } this.data = this.merge(raw); this.link(); },
@@ -4795,11 +4795,29 @@ const AUDIO = {pre:0.045,probe:"GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYEC
    --------------------------------------------------------------- */
 const nap = ms => new Promise(r => setTimeout(r, ms));
 const Snd = {
-  c: null, sfx: null, mus: null, noise: null, live: 0,
+  c: null, sfx: null, mus: null, noise: null, blank: null, live: 0,
+  /**
+   * An iPhone treats the sound of a web page like a ringtone, so the ringer switch turns it off. Saying that this page
+   * plays the way a music app does gets it past the switch. The price is that music from other apps stops, as it does for a music app.
+   */
+  route() {
+    if (!APPLE) return; const s = Save.data.set, on = s.loud && s.sfx + s.music > 0, type = on ? 'playback' : 'ambient'; let told = false;
+    try { const a = navigator.audioSession; if (a) { if (a.type !== type) a.type = type; told = a.type === type; } } catch (_) { /* not allowed here */ }
+    if (told || !on || document.hidden) { if (this.blank) this.blank.pause(); return; }
+    // Older iPhones, and a game shown inside another page, have no say in it. There an open player with nothing on it has the same effect.
+    if (!this.blank) {
+      const n = 88200, v = new DataView(new ArrayBuffer(44 + n * 2)), w = (at, t) => { for (let i = 0; i < 4; i++) v.setUint8(at + i, t.charCodeAt(i)); }; w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      const a = this.blank = new Audio(URL.createObjectURL(new Blob([v], { type: 'audio/wav' }))); a.loop = true; a.title = 'Tumblegeddon'; a.disableRemotePlayback = true; a.setAttribute('x-webkit-airplay', 'deny');
+    }
+    if (this.blank.paused) { const p = this.blank.play(); if (p) p.catch(() => {}); }
+  },
   /** Must be called from a tap or key press the first time. */
   wake() {
+    this.route();
     if (this.c) { if (this.c.state !== 'running' && !document.hidden) this.c.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; let c; try { c = new AC({ latencyHint: 'interactive' }); if (c.sampleRate > 50000) { c.close(); c = new AC({ latencyHint: 'interactive', sampleRate: 48000 }); } this.c = c; } catch (_) { return; }
+    // a call, an alarm or a voice assistant takes the sound away for a moment: ask for it back
+    const back = () => { if (c.state === 'running' || document.hidden) return; c.resume().catch(() => {}); setTimeout(back, 1500); }; c.addEventListener('statechange', () => { if (c.state === 'interrupted') setTimeout(back, 400); });
     this.build(c, c.destination); this.levels(); Tape.open(); Music.start(); if (c.state !== 'running') c.resume().catch(() => {});
   },
   build(c, out) {
@@ -4813,7 +4831,7 @@ const Snd = {
     /* wind that rises with your speed */
     const w = c.createBufferSource(); w.buffer = n; w.loop = true; const wf = this.windF = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 500; wf.Q.value = .8; const g = this.windG = G(0); w.connect(wf); wf.connect(g); g.connect(this.sfx); w.start(); this.loops = {};
   },
-  levels() { if (!this.c) return; const s = Save.data.set, t = this.c.currentTime; this.sfx.gain.setTargetAtTime(s.sfx * 1.25 * MIX.sfx, t, .02); this.mus.gain.setTargetAtTime(s.music / .55 * MIX.music, t, .05); if (s.music > 0) Music.start(); else Music.stop(); Tape.strip(); },
+  levels() { if (!this.c) return; this.route(); const s = Save.data.set, t = this.c.currentTime; this.sfx.gain.setTargetAtTime(s.sfx * 1.25 * MIX.sfx, t, .02); this.mus.gain.setTargetAtTime(s.music / .55 * MIX.music, t, .05); if (s.music > 0) Music.start(); else Music.stop(); Tape.strip(); },
   /** The steady sounds: air rushing past, cloth rubbing along, and the mutter of a crowd. */
   wind(speed, slide, on, crowd = 0) {
     if (!this.c) return; const t = this.c.currentTime, k = on ? clamp01((speed - 7) / 24) : 0; this.windG.gain.setTargetAtTime(k * (slide ? .17 : .12), t, .08); this.windF.frequency.setTargetAtTime(380 + k * 1500, t, .1);
@@ -8837,7 +8855,7 @@ const UI = {
     const ctl = `<div class="lab opt"><label>Controller<small>${Pad.seen ? `${Pad.name || 'Controller'} connected.` : Pad.why === 'blocked' ? 'This window blocks controllers.' : 'None seen yet. Press any button on it.'} ${Pad.sony ? 'Cross jumps, Circle or R2 slides, Options pauses, R3 looks ahead.' : 'A jumps, B or RT slides, Menu pauses, RS looks ahead.'}${Save.data.pad ? ' Using your own layout.' : ''}</small></label><button class="btn sm" data-do="ck">Check</button>${Pad.seen ? '<button class="btn sm" data-do="wiz">Set up</button>' : ''}${Save.data.pad ? '<button class="btn sm" data-do="wizclear">Reset</button>' : ''}</div>${row('Keep screen on', 'While you play with a controller', 'awake', yn)}`;
     $('options').innerHTML = `<div class="top"><button class="btn sm" data-do="optback" data-back data-first>Back</button><h2>Options</h2><claude-share hidden><button class="btn sm">Share</button></claude-share></div><div class="scroll"><div class="wrap">
       ${Pad.seen ? ctl : ''}
-      ${row('Sound effects', '', 'sfx', [[0, 'Off'], [.4, 'Low'], [.8, 'Mid'], [1.15, 'High']])}${row('Music', '', 'music', [[0, 'Off'], [.3, 'Low'], [.55, 'Mid'], [.9, 'High']])}
+      ${row('Sound effects', '', 'sfx', [[0, 'Off'], [.4, 'Low'], [.8, 'Mid'], [1.15, 'High']])}${row('Music', '', 'music', [[0, 'Off'], [.3, 'Low'], [.55, 'Mid'], [.9, 'High']])}${APPLE ? row('Sound with ringer off', 'Pauses music from other apps', 'loud', yn) : ''}
       ${row('Camera follow', 'Turns the view as you steer', 'assist', [[0, 'Off'], [1.1, 'Normal'], [1.9, 'Strong']])}${row('Camera speed', '', 'sens', [[.6, 'Slow'], [1, 'Normal'], [1.5, 'Fast'], [2.1, 'Wild']])}${row('Flip camera up and down', '', 'invert', yn)}
       ${row('Left-handed buttons', 'Swaps the stick and the buttons', 'swap', yn)}${row('Screen shake', '', 'shake', [[0, 'Off'], [.5, 'Light'], [1, 'Normal']])}${row('Damage numbers', '', 'nums', yn)}${row('Vibration', '', 'vibe', yn)}
       ${App.canFull ? row('Full screen', PC ? 'Press F any time to switch' : 'Fills the screen while you play', 'full', yn) : SITE && !App.installed ? '<div class="lab opt"><label>Full screen<small>Add the game to your Home Screen and it fills the whole screen</small></label><button class="btn sm" data-do="install">Show me how</button></div>' : ''}${row('Display size', 'Health, map, buttons and numbers', 'hud', [[.85, 'Small'], [1, 'Normal'], [1.2, 'Large']])}
@@ -9293,7 +9311,7 @@ Look.tick = function () {
 };
 const _dv = V3();
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Resume.save(); if (Snd.c) Snd.c.suspend().catch(() => {}); } else { Clock.last = performance.now(); if (Snd.c) Snd.c.resume().catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Resume.save(); if (Snd.c) { Snd.c.suspend().catch(() => {}); Snd.route(); } } else { Clock.last = performance.now(); if (Snd.c) { Snd.route(); Snd.c.resume().catch(() => {}); } } });
 if (TEST) window.__G = { Resume, Awake, DEALS, Nature, Game, P, T, Cam, Gfx, Input, Hero, U, Clock, S, LEVELS, World, THREE, EnemyGeo, WeaponGeo, PropGeo, BossGeo, objMat, Pool, E, Grid, Run, Arms, Shots, Drops, Items, Upgrades, Director, Boss, Bullets, Combat, Fx, UI, Save, Quality, Icons, Snd, Music, Synth, Tape, AUDIO, SFX, Sfx, FI, FOES, WID, PID, IID, ITEMS, WEAPONS, HEROES, makeWeapon, Pad, Look, Sky, IconGeo: Object.fromEntries(Object.keys(IconGeo).map(k => [k, () => IconGeo[k]().geo()])), HeroGeo: Object.fromEntries(Object.keys(HERO_LOOK).map(k => [k, () => heroGeo(k)])) };
 Game.boot().then(() => { if (!TEST || !TEST.manual) requestAnimationFrame(t => { Clock.last = t; Game.frame(t); }); }).catch(e => {
   // Say what is wrong instead of leaving a loading bar that never fills.
