@@ -19,7 +19,7 @@ const UI = {
   /** One rule for every screen: phones keep their size, tablets, laptops and full-screen monitors scale everything up together. */
   fit(w, h) {
     const s = min(w, h), u = s < 480 ? clamp(s / 390, .84, 1.12) : clamp(s / 640, 1.12, 5), k = Save.data.set.hud || 1; this.k = u; this.app.style.setProperty('--p', u.toFixed(3) + 'px'); this.e.hud.style.setProperty('--p', (u * k).toFixed(3) + 'px'); $('joyBase').style.setProperty('--p', (u * k).toFixed(3) + 'px');
-    const c = this.app.classList; c.toggle('land', this.wideHud = w > h); c.toggle('short', h < 480); const n = clamp(round(98 * u * k * (w > h && h >= 480 ? 1.26 : 1) * min(2.5, devicePixelRatio || 1)), 120, 420); if (this.e.mini.width !== n) this.e.mini.width = this.e.mini.height = n; if (this.cur === 'shop' && this.wide !== w) this.shop(); this.wide = w;
+    const c = this.app.classList; c.toggle('land', this.wideHud = w > h); c.toggle('short', h < 480); const n = clamp(round(98 * u * k * (w > h && h >= 480 ? 1.26 : 1) * min(2.5, devicePixelRatio || 1)), 120, 420); if (this.e.mini.width !== n) this.e.mini.width = this.e.mini.height = n; if (this.cur === 'shop' && this.wide !== w) this.shop(); if (this.cur === 'level') this.oneLine(); this.wide = w;
   },
   show(id) {
     for (const s of this.screens) $(s).classList.toggle('hide', s !== id); this.cur = id || 'play'; this.check = false; this.e.hud.classList.toggle('hide', !(Game.run && ['play', 'level', 'prize', 'deal', 'pause'].includes(this.cur)));
@@ -103,12 +103,14 @@ const UI = {
     const one = (a, p, c) => Array.from({ length: 4 }, (_, i) => { const w = a[i], m = w && mark[p + w.id]; return `<div class="${c}${i || !c ? '' : ' gap'}${w ? ' on' : ''}">${w ? `${ico(p + w.id)}<em>${w.lv}</em>` : ''}${m ? `<u style="--c:${m}"></u>` : ''}</div>`; }).join('');
     return `<div class="strip">${one(Arms.list, 'w_', '')}${one(Run.pas, 'p_', 'pv')}</div>`;
   },
+  /** Every line on the cards stays one line: if the longest does not fit, all of them shrink a touch together. */
+  oneLine() { const st = $('level').style; st.removeProperty('--dv'); let k = 1; for (const s of $('level').querySelectorAll('.dv span')) { const i = s.firstElementChild; k = min(k, s.clientWidth / (s.scrollWidth + max(0, i.scrollWidth - i.clientWidth))); } if (k < .99) st.setProperty('--dv', max(.8, k).toFixed(3)); },
   /** Level-up: three cards that say exactly what changes. */
   cards(list) {
     this.offer = list; const mark = {}; for (const o of list) if (o.k[1] === 'u') mark[(o.k[0] === 'w' ? 'w_' : 'p_') + o.id] = RAR[o.r].col;
     $('level').innerHTML = `<div class="hd"><h2>Level ${Run.level - Run.pending + 1}!</h2><p>${Run.pending > 1 ? `${Run.pending} upgrades waiting` : 'Pick one'}</p></div><div class="cards">${list.map((o, i) => {
       const fresh = o.k[1] === 'n', dv = Upgrades.diff(o); return `<button class="card" data-do="pick:${i}" ${i === 0 ? 'data-first' : ''}><span class="sw f${o.r}">${ico((o.k[0] === 'w' ? 'w_' : 'p_') + o.id)}<span class="rr">${RAR[o.r].name}</span></span><span class="tx"><b>${o.name}</b><span class="k">${fresh ? '<em>New</em>' : ''}${fresh ? (o.k[0] === 'w' ? 'Weapon' : 'Passive') : o.tag}</span>${o.k === 'wnew' ? `<span class="ds">${o.lines[0]}</span>` : ''}${dv.length ? `<span class="dv">${dv.map(([n, a, b]) => `<span><i>${n}</i><s>${a}</s><q>${b}</q></span>`).join('')}</span>` : ''}</span><kbd>${i + 1}</kbd></button>`;
-    }).join('')}</div><div class="ft">${this.strip(mark)}<button class="btn sm" data-do="reroll" ${Run.rerolls > 0 ? '' : 'disabled'}>Shuffle (${Run.rerolls} left)</button></div>`; this.show('level');
+    }).join('')}</div><div class="ft">${this.strip(mark)}<button class="btn sm" data-do="reroll" ${Run.rerolls > 0 ? '' : 'disabled'}>Shuffle (${Run.rerolls} left)</button></div>`; this.show('level'); this.oneLine();
   },
   prize(id) { const it = ITEMS[id], n = Run.items[id]; $('prize').innerHTML = `<div class="lab"><div class="im f${it.r}">${ico('i_' + id)}<span class="rr">${RAR[it.r].name}</span></div><h2>${it.name}${n > 1 ? ` x${n}` : ''}</h2><p>${it.d}</p><button class="btn go" data-do="keep" data-first>Nice</button></div>`; this.show('prize'); },
   deal(title, sub, opts, no) { this.deals = opts; $('deal').innerHTML = `<div class="lab"><h2>${title}</h2><p class="s">${sub}</p>${opts.map((o, i) => `<button class="dl${opts.length < 2 ? ' solo' : ''}" data-do="deal:${i}" ${i === 0 ? 'data-first' : ''}><b>${o.n}</b><span class="g">${o.g}</span>${o.w ? `<span class="w">${o.w}</span>` : ''}</button>`).join('')}<button class="btn" data-do="deal:-1" data-back>${no}</button></div>`; this.show('deal'); },
@@ -120,7 +122,7 @@ const UI = {
       ${it.length ? `<h3>Items</h3><div class="its">${it.map(([k, n]) => `<div title="${ITEMS[k].name}: ${ITEMS[k].d}" style="--c:${RAR[ITEMS[k].r].col}">${ico('i_' + k)}${n > 1 ? `<em>${n}</em>` : ''}</div>`).join('')}</div>` : ''}`;
   },
   pause() {
-    const p = v => round(v * 100) + '%', st = [['Damage', p(S.dmg)], ['Attack speed', p(S.haste)], ['Extra projectiles', '+' + S.count], ['Size', p(S.size)], ['Critical chance', p(S.crit)], ['Critical damage', p(S.critD)], ['Luck', round(S.luck)], ['Move speed', p(S.move)], ['Pickup range', p(S.magnet)], ['Slide damage', p(S.slideDmg)], ['Max health', S.maxHp], ['Armor', S.armor]];
+    const p = v => round(v * 100) + '%', st = [['Damage', p(S.dmg)], ['Attack speed', p(S.haste)], ['Extra projectiles', '+' + S.count], ['Size', p(S.size)], ['Crit chance', p(S.crit)], ['Crit damage', p(S.critD)], ['Luck', round(S.luck)], ['Move speed', p(S.move)], ['Pickup range', p(S.magnet)], ['Slide damage', p(S.slideDmg)], ['Max health', S.maxHp], ['Armor', S.armor]];
     $('pause').innerHTML = `<div class="lab"><h2>Paused</h2><div class="scroll"><div class="cols"><div>${this.gear()}</div><div><h3>Stats</h3><div class="st">${st.map(([a, b]) => `<span>${a}<b>${b}</b></span>`).join('')}</div></div></div></div><div class="foot"><button class="btn sm" data-do="quit">Give up</button><button class="btn sm" data-do="popt">Options</button><button class="btn go" data-do="resume" data-first data-back>Resume</button></div></div>`; this.show('pause');
   },
   results(r) {

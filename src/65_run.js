@@ -14,7 +14,7 @@ function rollRarity(bonus = 0) {
 
 const HEROES = {
   tubbs: { name: 'Tubbs McStripe', role: 'Retired gym sock', weapon: 'duck', hp: 110, price: 0, col: 0xe8343f, pass: 'Second Wind', passD: '+1.2% move speed and +4% slide damage per level', up(S, l) { S.move *= 1 + .012 * l; S.slideDmg *= 1 + .04 * l; } },
-  purl: { name: 'Nana Purl', role: 'Knitwear, knows karate', weapon: 'needle', hp: 90, price: 100, col: 0xb79be8, pass: 'Purl Precision', passD: '+1% critical chance per level', up(S, l) { S.crit += .01 * l; } },
+  purl: { name: 'Nana Purl', role: 'Knitwear, knows karate', weapon: 'needle', hp: 90, price: 100, col: 0xb79be8, pass: 'Purl Precision', passD: '+1% crit chance per level', up(S, l) { S.crit += .01 * l; } },
   toeford: { name: 'Prof. Toeford', role: 'Toe sock, five PhDs', weapon: 'zap', hp: 90, price: 250, col: 0x35c7b4, pass: 'Overclocked', passD: '+1.4% attack speed per level', up(S, l) { S.haste *= 1 + .014 * l; } },
   nick: { name: 'Nick Stuffings', role: 'Works one night a year', weapon: 'gift', hp: 120, price: 400, col: 0xd92637, pass: 'Stocking Stuffer', passD: '+2 luck and +0.8% size per level', up(S, l) { S.luck += 2 * l; S.size *= 1 + .008 * l; } }
 };
@@ -173,10 +173,10 @@ const Upgrades = {
     const pc = v => round(v * 100) + '%';
     if (o.k === 'wup') {
       const w = Arms.list.find(a => a.id === o.id), a = { ...w, m: { ...w.m } }, N = { duck: 'Ducks', needle: 'Needles', zap: 'Bolts', gift: 'Gifts', balls: 'Balls', hanger: 'Hangers', steam: 'Blasts', roller: 'Rollers' }[o.id]; for (const [x, v] of o.ch) a.m[x] += v; const f = (x, q) => Arms.num(q, x);
-      return o.ch.map(([x]) => x === 'dmg' ? ['Damage', round(f('dmg', w) * S.dmg), round(f('dmg', a) * S.dmg)] : x === 'n' ? [N, f('n', w), f('n', a)] : x === 'rate' ? (o.id === 'balls' ? ['Spin speed', pc(w.m.rate * S.haste), pc(a.m.rate * S.haste)] : ['Fires every', f('cd', w).toFixed(2) + ' s', f('cd', a).toFixed(2) + ' s']) : x === 'area' ? [o.id === 'hanger' ? 'Range' : 'Size', pc(f('area', w)), pc(f('area', a))] : [{ bounce: 'Bounces', pierce: 'Pierces', 'chain link': 'Chain links', seconds: 'Rolls for' }[WEAPONS[o.id].xn], ...[w, a].map(q => o.id === 'roller' ? f('x', q).toFixed(1) + ' s' : f('x', q))]);
+      return o.ch.map(([x]) => x === 'dmg' ? ['Damage', round(f('dmg', w) * S.dmg), round(f('dmg', a) * S.dmg)] : x === 'n' ? [N, f('n', w), f('n', a)] : x === 'rate' ? (o.id === 'balls' ? ['Spin speed', pc(w.m.rate * S.haste), pc(a.m.rate * S.haste)] : ['Fires every', f('cd', w).toFixed(2), f('cd', a).toFixed(2) + ' s']) : x === 'area' ? [o.id === 'hanger' ? 'Range' : 'Size', pc(f('area', w)), pc(f('area', a))] : [{ bounce: 'Bounces', pierce: 'Pierces', 'chain link': 'Chain links', seconds: 'Rolls for' }[WEAPONS[o.id].xn], ...[w, a].map(q => o.id === 'roller' ? f('x', q).toFixed(1) + ' s' : f('x', q))]);
     }
     if (o.k === 'wnew') return [];
-    const T1 = { ...S }; PASSIVES[o.id].ap(T1, o.v); const r = { starch: [['Damage', 'dmg']], spin: [['Attack speed', 'haste']], pair: [['Extra projectiles', 'count', v => '+' + v]], stretch: [['Attack size', 'size']], crease: [['Critical chance', 'crit'], ['Critical damage', 'critD']], penny: [['Luck', 'luck', round]], soles: [['Move speed', 'move'], ['Slide speed', 'slide']], lint: [['Pickup range', 'magnet'], ['XP gained', 'xp']] }[o.id];
+    const T1 = { ...S }; PASSIVES[o.id].ap(T1, o.v); const r = { starch: [['Damage', 'dmg']], spin: [['Attack speed', 'haste']], pair: [['Extra projectiles', 'count', v => '+' + v]], stretch: [['Attack size', 'size']], crease: [['Crit chance', 'crit'], ['Crit damage', 'critD']], penny: [['Luck', 'luck', round]], soles: [['Move speed', 'move'], ['Slide speed', 'slide']], lint: [['Pickup range', 'magnet'], ['XP gained', 'xp']] }[o.id];
     return r.map(([n, k, f = pc]) => [n, f(S[k]), f(T1[k])]);
   },
   take(o) {
