@@ -19,7 +19,7 @@ npm install
 node build.mjs https://tumblegeddon.onrender.com/
 ```
 
-That rebuilds `site/`, plus `build/game.html`, the same game as a single page with its recordings in `build/audio/`. Commit `site/` and push to `main`, and Render updates the live page. Installed copies pick up the new version the next time they are opened.
+That rebuilds `site/`, plus `build/game.html`, the same game as a single page with its recordings in `build/audio/`. `build/claude/` is the copy for the private Claude page, with MP3 only. Commit `site/` and push to `main`, and Render updates the live page. Installed copies pick up the new version the next time they are opened.
 
 The music and sounds are loaded from the `audio` folder next to the page. If they cannot be fetched, the game plays its own synthesised versions.
 

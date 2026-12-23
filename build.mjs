@@ -15,6 +15,9 @@ put('/*FONTS*/', fonts); put('/*CSS*/', css); put('/*THREE*/', three); put('/*GA
 // the recordings: fresh from tools/audio.py, or the ones already in the last site build
 const audio = new Map(fs.readFileSync('src/09_audio_data.js', 'utf8').match(/[\w-]+\.(?:webms?|mp3s?)/g).map(f => [f, fs.readFileSync((fs.existsSync('audio/out/' + f) ? 'audio/out/' : 'site/audio/') + f)])), putAudio = d => { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); for (const [f, b] of audio) fs.writeFileSync(d + '/' + f, b); };
 fs.writeFileSync('build/game.html', html); putAudio('build/audio');
+// the same page for claude.ai, which only takes ordinary sound files beside a page: MP3 only (with no Opus sample to try, the game settles on MP3)
+{ const plain = f => f.replace(/\.mp3s$/, '.mp3'), data = fs.readFileSync('src/09_audio_data.js', 'utf8').trimEnd(), probe = data.match(/probe:\s*(['"])[^'"]*\1/); if (!html.includes(data) || !probe) throw new Error('claude build: audio data not found');
+  fs.rmSync('build/claude', { recursive: true, force: true }); fs.mkdirSync('build/claude/audio', { recursive: true }); fs.writeFileSync('build/claude/index.html', html.replace(data, () => data.replace(probe[0], "probe: ''").replace(/\.mp3s/g, '.mp3'))); for (const [f, b] of audio) if (/\.mp3s?$/.test(f)) fs.writeFileSync('build/claude/audio/' + plain(f), b); }
 console.log('built', (html.length/1024).toFixed(0)+'KB', 'game code', (js.length/1024).toFixed(0)+'KB', js.split('\n').length+' lines');
 
 /* ---------- the version for its own web address: installable, shareable, works offline ---------- */

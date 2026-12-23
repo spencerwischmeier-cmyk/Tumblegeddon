@@ -77,10 +77,10 @@ const Tape = {
     const ring = () => { const b = r.bell; r.next = new Promise(k => { r.bell = k; }); b(); }, add = v => { if (r.n + v.length > r.a.length) { const a = new Uint8Array(max(r.n + v.length, r.a.length * 2, 65536)); a.set(r.a.subarray(0, r.n)); r.a = a; } r.a.set(v, r.n); r.n += v.length; ring(); };
     const go = async () => {
       if (AUDIO.data && AUDIO.data[f]) { add(this.un(AUDIO.data[f])); return; }
-      if (location.protocol === 'file:') throw new Error('opened from disk'); const u = new URL(this.dir + f, location.href).href, shelf = await (window.caches ? caches.open(this.store) : Promise.reject()).catch(() => null), had = shelf && await shelf.match(u).catch(() => null); if (had) { add(new Uint8Array(await had.arrayBuffer())); return; }
+      if (location.protocol === 'file:') throw new Error('opened from disk'); const u = new URL(this.dir + f, document.baseURI).href, key = location.origin + '/audio/' + f, shelf = await this.shelf(), had = shelf && await shelf.match(key).catch(() => null); if (had) { add(new Uint8Array(await had.arrayBuffer())); return; }
       if (navigator.onLine === false) throw new Error('offline'); const q = await fetch(u); if (!q.ok) throw new Error(q.status); const size = +q.headers.get('content-length') || 0; if (size && !q.headers.get('content-encoding')) r.a = new Uint8Array(size);
       if (q.body && q.body.getReader) { const rd = q.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; add(value); } } else add(new Uint8Array(await q.arrayBuffer())); if (size && r.n < size) throw new Error('cut short');
-      if (shelf) shelf.put(u, new Response(r.a.slice(0, r.n), { headers: { 'content-type': 'application/octet-stream' } })).catch(() => {});
+      if (shelf) shelf.put(key, new Response(r.a.slice(0, r.n), { headers: { 'content-type': 'application/octet-stream' } })).catch(() => {});
     };
     r.all = go().then(() => { r.a = r.a.subarray(0, r.n); if (r.a.byteLength !== r.a.buffer.byteLength) r.a = r.a.slice(); }, () => { r.bad = true; }).then(() => { r.end = true; ring(); }); return r;
   },
@@ -89,8 +89,10 @@ const Tape = {
   async piece(song, i) { await this.open(); const o = AUDIO.music[song].o[this.fmt], r = this.reel(song); while (r.n < o[i + 1]) { if (r.end) throw new Error('missing ' + song); await r.next; } return this.decode(r.a.slice(o[i], o[i + 1]).buffer); },
   /** Fetch a tune early, quietly. */
   async ready(song) { if (!Music.on || Music.thrift()) return; await this.open(); await this.reel(song).all; },
+  /** The place on this device where recordings are kept, if the browser gives us one. Merely asking can throw. */
+  async shelf() { try { return await window.caches.open(this.store); } catch (_) { return null; } },
   /** Throw out recordings from older versions. */
-  async tidy() { try { const s = await caches.open(this.store), keep = new Set([...AUDIO.sfx.f, ...Object.values(AUDIO.music).flatMap(m => m.f)]); for (const q of await s.keys()) if (!keep.has(q.url.split('/').pop())) s.delete(q); } catch (_) { /* no store here */ } }
+  async tidy() { try { const s = await this.shelf(), keep = new Set([...AUDIO.sfx.f, ...Object.values(AUDIO.music).flatMap(m => m.f)]); for (const q of await s.keys()) if (!keep.has(q.url.split('/').pop())) s.delete(q); } catch (_) { /* no store here */ } }
 };
 
 /* Each recipe gets (v)olume and (r)ate. */
