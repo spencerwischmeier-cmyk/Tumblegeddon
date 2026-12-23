@@ -83,7 +83,7 @@ const World = {
     for (const c of this.chests) {
       const dx = px - c.x, dz = pz - c.z, d = hypot(dx, dz), dy = P.y - c.y; if (c.st === 2 && c.t > 2.5) continue;
       if (c.st === 0) {
-        const can = c.free || Run.coins >= cost; if (d < 24) { Fx.say(c.free ? 'FREE!' : cost + '¢', c.x, c.y + 2.5 + sin(t * 3 + c.x) * .08, c.z, .55, can ? 0xffe14d : 0xffffff, clamp01((24 - d) / 5)); if (can) Fx.mark(5, c.x, c.z, 2.6, 0xffd23f, .6, 0, c.y); }
+        const can = c.free || Run.coins >= cost; if (d < 24 && Game.run) { Fx.say(c.free ? 'FREE!' : cost + '¢', c.x, c.y + 2.5 + sin(t * 3 + c.x) * .08, c.z, .55, can ? 0xffe14d : 0xffffff, clamp01((24 - d) / 5)); if (can) Fx.mark(5, c.x, c.z, 2.6, 0xffd23f, .6, 0, c.y); }
         if (d < 1.95 && dy > -1.8 && dy < 2.6 && Game.state === 'play') { if (can) { if (!c.free) { Run.coins -= cost; Run.chests++; } c.st = 1; c.t = 0; Sfx.play('chest', .9); vibe(25); } else if (!(c.sh > 0)) { c.sh = 1.4; Fx.label('NEED ' + (cost - floor(Run.coins)) + '¢ MORE', c.x, c.y + 3, c.z, 0xffb0b0, .5); Sfx.play('nope', .5); } }
         if (c.sh > 0) c.sh -= dt;
       } else { c.t += dt; if (c.st === 1) { c.open = easeOutBack(clamp01((c.t - .18) / .3)); if (c.t > .42) { c.st = 2; Fx.burst(c.x, c.y + 1.2, c.z, [0xffe14d, 0xffffff, 0xff5c9e, 0x5ff0c8], 16, 6, .9, 10); Game.openChest(c); } } }

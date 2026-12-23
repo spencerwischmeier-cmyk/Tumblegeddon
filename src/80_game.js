@@ -97,8 +97,11 @@ const Game = {
   },
   tips() { const seen = Save.data.tips; if (Save.data.runs > 2) return; for (const [t, id, f] of TIPS) if (!seen[id] && Run.t > t && Run.t < t + 60) { if (UI.hintT > 0) return; seen[id] = 1; UI.hint(f()); return; } },
   menuCam(dt) {
-    const port = Gfx.h > Gfx.w, set = UI.cur === 'setup', c = Gfx.cam, W = Gfx.w, H = Gfx.h; this.menuYaw += dt * .1; const a = sin(this.menuYaw) * .42 + .25, d = port ? (set ? 6.7 : 6.4) : 5.2; const y = P.y + 1.05; P.yaw = 0; Hero.wave = Hero.wave;
-    const x = P.x + sin(a) * d, z = P.z + cos(a) * d; c.position.set(x, max(P.y + 1.7, T.height(x, z) + .6), z); c.lookAt(P.x, y, P.z); if (port) c.setViewOffset(W, H, 0, set ? H * .17 : H * .02, W, H); else c.setViewOffset(W, H, W * (set ? .24 : .25), set ? 0 : H * -.17, W, H); if (c.fov !== 40) { c.fov = 40; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+    const port = Gfx.h > Gfx.w, set = UI.cur === 'setup', c = Gfx.cam, W = Gfx.w, H = Gfx.h, g = UI.gap || [.34, .74], k = 1 - Math.exp(-9 * dt); this.menuYaw += dt * .1;
+    // upright, the sock fills the space between the logo and the buttons, whatever the screen
+    const wd = clamp(3.3 / max(.1, g[1] - g[0]), 5.6, 17), wy = .5 - (g[0] + g[1]) / 2; if (!this.mz || this.mw !== W * 1e5 + H) { this.mz = wd; this.my = wy; this.mw = W * 1e5 + H; } this.mz += (wd - this.mz) * k; this.my += (wy - this.my) * k;
+    const a = sin(this.menuYaw) * .42 + .25, d = port ? this.mz : 5.2; const y = P.y + 1.05; P.yaw = 0; Hero.wave = Hero.wave;
+    const x = P.x + sin(a) * d, z = P.z + cos(a) * d; c.position.set(x, max(P.y + 1.7, T.height(x, z) + .6), z); c.lookAt(P.x, y, P.z); if (port) c.setViewOffset(W, H, 0, H * this.my, W, H); else c.setViewOffset(W, H, W * (set ? .24 : .25), set ? 0 : H * -.17, W, H); if (c.fov !== 40) { c.fov = 40; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   },
   frame(now) {
     requestAnimationFrame(t => this.frame(t)); if (Quality.skip(now)) return; let dt = clamp((now - Clock.last) / 1000, .0005, .1); Clock.last = now; Pad.poll(min(dt, .05)); if (this.state === 'boot' || document.hidden) return;

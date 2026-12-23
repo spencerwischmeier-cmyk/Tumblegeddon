@@ -1,6 +1,9 @@
 :root{color-scheme:light;--ink:#2b1b3d;--paper:#fff6e3;--paper2:#ffe9c4;--pink:#ff4f93;--teal:#15bfaa;--sun:#ffc93c;--sky:#3f9fee;--plum:#5a2d82;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--p:1px;--wide:max(0px,(100vw - 222vh)/2)}
 *{box-sizing:border-box;margin:0;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ink)}
+/* iOS gives a Home Screen app a page one status bar too short, and paints nothing below it, until the document itself is as tall as the screen (WebKit bug 301108) */
+@media (display-mode:standalone),(display-mode:fullscreen){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}
+html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)));overflow:visible}html.home body{overflow:visible}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 #app{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:600 16px/1.3 Fredoka,ui-rounded,system-ui,sans-serif;color:var(--ink)}
 .hide{display:none!important}
@@ -122,6 +125,7 @@ h2{font:400 28px/1.05 "Titan One",Fredoka,sans-serif}
 #menu{justify-content:space-between}#menu .col{display:flex;flex-direction:column;gap:12px;align-items:stretch;width:min(100%,430px);margin:0 auto}#menu .col .row>*{flex:1}
 #menu .btn.go{min-height:76px;font-size:32px}#menu .hd{display:flex;align-items:center;gap:8px 10px;margin-bottom:12px;flex-wrap:wrap}#menu .best{font-size:14px;color:#fff;background:#2b1b3dcc;border-radius:99px;padding:6px 13px}#menu .best em{font-style:normal}
 #menu .apps{display:flex;gap:8px;margin-left:auto}
+@media(max-width:520px){#menu .best em{display:none}#menu .hd{gap:8px}#menu .hd .btn.sm{padding-inline:12px}}
 .land #menu{align-items:flex-end;justify-content:center;gap:clamp(10px,3.4vh,34px);padding-right:calc(28px + var(--r) + var(--wide))}.land #menu .L,.land #menu .col{width:min(50%,470px);margin:0}.land #menu .logo{font-size:clamp(40px,min(9.4vw,19vh),112px);-webkit-text-stroke-width:12px}.land #menu .hd{position:absolute;top:calc(16px + var(--t));left:calc(16px + var(--l) + var(--wide));right:calc(28px + var(--r) + var(--wide));margin:0}.land.short #menu .btn.go{min-height:58px;font-size:27px}.land.short #menu .col{gap:10px}.land.short #menu .L{padding-top:44px}
 #menu .btn.go small{font:500 15px/1.1 Fredoka;opacity:.95}#menu .btn.go:has(small){flex-direction:column;gap:3px}.land.short #menu .col:has(small){gap:8px}.land.short #menu .col:has(small) .btn{min-height:46px;font-size:17px}.land.short #menu .col:has(small) .go{min-height:58px;font-size:24px}.land.short #menu .L:has(+.col small) .logo{font-size:clamp(36px,min(8vw,16vh),96px)}
 .ckc{padding:16px 20px;margin-bottom:14px}.ckc b{font:400 21px/1.15 "Titan One",Fredoka;display:block}.ckc p{margin:7px 0;font-size:16px;line-height:1.35}.ckc ul,.ckc ol{margin:4px 0 2px;padding-left:22px;font-size:16px;line-height:1.35}.ckc li{margin:6px 0}
@@ -202,5 +206,5 @@ h2{font:400 28px/1.05 "Titan One",Fredoka,sans-serif}
 #prompts{position:absolute;left:0;right:0;bottom:calc(5px + var(--b));display:flex;justify-content:center;align-items:center;gap:7px;color:#fff;font-size:15px;pointer-events:none;text-shadow:0 2px 0 var(--ink),0 0 4px var(--ink)}#prompts b{margin-left:6px}
 .gly{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#20232e;border:2px solid #fff;font:600 15px Fredoka;font-style:normal;margin-left:7px;text-shadow:none}.gly svg{width:20px;height:20px;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .land #prompts{justify-content:flex-start;padding-left:calc(14px + var(--l) + var(--wide))}.pad .scr{padding-bottom:calc(42px + var(--b))}.pad #boot,.pad.land #setup,.pad.land #menu{padding-bottom:calc(14px + var(--b))}
-#toast{position:absolute;left:50%;top:calc(18px + var(--t));transform:translate(-50%,-90px);background:var(--ink);color:#fff;border:3px solid #fff;border-radius:99px;padding:9px 20px;font-size:16px;line-height:1.2;text-align:center;width:max-content;max-width:min(92vw,560px);transition:transform .3s cubic-bezier(.2,1.5,.5,1);pointer-events:none}#toast.on{transform:translate(-50%,0)}
+#toast{position:absolute;left:50%;top:calc(18px + var(--t));transform:translate(-50%,calc(-130px - var(--t)));opacity:0;background:var(--ink);color:#fff;border:3px solid #fff;border-radius:99px;padding:9px 20px;font-size:16px;line-height:1.2;text-align:center;width:max-content;max-width:min(92vw,560px);transition:transform .3s cubic-bezier(.2,1.5,.5,1),opacity .2s;pointer-events:none}#toast.on{transform:translate(-50%,0);opacity:1}
 @media(prefers-reduced-motion:reduce){.card,#prize .im .ico,.veil,.f3{animation:none}}

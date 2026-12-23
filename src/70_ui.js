@@ -19,11 +19,17 @@ const UI = {
   /** One rule for every screen: phones keep their size, tablets, laptops and full-screen monitors scale everything up together. */
   fit(w, h) {
     const s = min(w, h), u = s < 480 ? clamp(s / 390, .84, 1.12) : clamp(s / 640, 1.12, 5), k = Save.data.set.hud || 1; this.k = u; this.app.style.setProperty('--p', u.toFixed(3) + 'px'); this.e.hud.style.setProperty('--p', (u * k).toFixed(3) + 'px'); $('joyBase').style.setProperty('--p', (u * k).toFixed(3) + 'px');
-    const c = this.app.classList; c.toggle('land', this.wideHud = w > h); c.toggle('short', h < 480); const n = clamp(round(98 * u * k * (w > h && h >= 480 ? 1.26 : 1) * min(2.5, devicePixelRatio || 1)), 120, 420); if (this.e.mini.width !== n) this.e.mini.width = this.e.mini.height = n; if (this.cur === 'shop' && this.wide !== w) this.shop(); if (this.cur === 'level') this.oneLine(); this.wide = w;
+    const c = this.app.classList; c.toggle('land', this.wideHud = w > h); c.toggle('short', h < 480); const n = clamp(round(98 * u * k * (w > h && h >= 480 ? 1.26 : 1) * min(2.5, devicePixelRatio || 1)), 120, 420); if (this.e.mini.width !== n) this.e.mini.width = this.e.mini.height = n; if (this.cur === 'shop' && this.wide !== w) this.shop(); if (this.cur === 'level') this.oneLine(); this.stage(); this.wide = w;
   },
   show(id) {
     for (const s of this.screens) $(s).classList.toggle('hide', s !== id); this.cur = id || 'play'; this.check = false; this.e.hud.classList.toggle('hide', !(Game.run && ['play', 'level', 'prize', 'deal', 'pause'].includes(this.cur)));
-    this.app.classList.toggle('cover', !!id); Input.enabled = this.cur === 'play' && Game.state === 'play'; if (!Input.enabled) Input.reset(); this.at = performance.now(); Pad.held = true; Pad.lock = ['level', 'prize', 'deal'].includes(id) ? .6 : .12; if (id) this.focus(id); this.prompts();
+    this.app.classList.toggle('cover', !!id); Input.enabled = this.cur === 'play' && Game.state === 'play'; if (!Input.enabled) Input.reset(); this.at = performance.now(); Pad.held = true; Pad.lock = ['level', 'prize', 'deal'].includes(id) ? .6 : .12; if (id) this.focus(id); this.prompts(); this.stage();
+  },
+  /** The stretch of screen between the top and bottom parts of the menu. That is where the sock stands. */
+  gap: null,
+  stage() {
+    const q = { menu: ['.logo', '.col', 15], setup: ['.top', '.info', 4] }[this.cur]; if (!q) return; const s = $(this.cur), a = s.querySelector(q[0]), b = s.querySelector(q[1]); if (!a || !b) return;
+    const y0 = a.getBoundingClientRect().bottom + q[2] * this.k, y1 = b.getBoundingClientRect().top - 6 * this.k; this.gap = [y0 / Gfx.h, max(y1, y0 + 90) / Gfx.h];
   },
   /** Give controllers and keyboards somewhere to start. */
   focus(id) { if (!this.app.classList.contains('pad') && !this.app.classList.contains('kbd')) return; const f = $(id).querySelector('[data-first]') || $(id).querySelector('button:not([disabled])'); if (f) f.focus({ preventScroll: true }); },
