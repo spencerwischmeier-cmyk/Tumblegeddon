@@ -207,11 +207,15 @@ void main(){
   if(vC.a<.022){                       // 0 cloth, 1 wood (grain up), 2 wood (grain across), 3 fluff, 4 plain, 5 towelling
     int id=int(vC.a*255.+.5); float h=.5, amt=0.;
     soft=id==3?.7:id==0||id==5?.3:.16; air=id==3?1.42:1.; fuzz=id==3?1.9:id==5?1.35:id==0?1.:.4;
+#ifdef KNIT
+    if(id!=4){
+#else
     if(uDetail>.5&&id!=4){
+#endif
       vec3 a=abs(vON.xyz); vec2 uv=a.y>max(a.x,a.z)?vO.xz:(a.x>a.z?vO.zy:vO.xy);
 #ifdef KNIT
       vec2 st=vK.z>.5?vK.xy:uv/vec2(${COL},${ROW}); vec4 k=texture(uKnit,st/6.); h=k.b; alb*=.52+.72*h;
-      if(uDetail>1.5){ vec2 g=(k.rg-.5)*16.; float d=length(vW-cameraPosition); if(d<28.) n=tilt(n,vec2(dot(g,dFdx(st)),dot(g,dFdy(st))),.02*(1.-d/28.)); }
+      { vec2 g=(k.rg-.5)*16.; float d=length(vW-cameraPosition); if(d<28.) n=tilt(n,vec2(dot(g,dFdx(st)),dot(g,dFdy(st))),.02*(1.-d/28.)); }
 #else
       if(id==2) uv=uv.yx;
       vec4 k=texture(uMat,uv*(id==3?.42:id==0||id==5?1.35:.75));

@@ -104,7 +104,7 @@ const Game = {
     const x = P.x + sin(a) * d, z = P.z + cos(a) * d; c.position.set(x, max(P.y + 1.7, T.height(x, z) + .6), z); c.lookAt(P.x, y, P.z); if (port) c.setViewOffset(W, H, 0, H * this.my, W, H); else c.setViewOffset(W, H, W * (set ? .24 : .25), set ? 0 : H * -.17, W, H); if (c.fov !== 40) { c.fov = 40; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   },
   frame(now) {
-    requestAnimationFrame(t => this.frame(t)); if (Quality.skip(now)) return; let dt = clamp((now - Clock.last) / 1000, .0005, .1); Clock.last = now; Pad.poll(min(dt, .05)); if (this.state === 'boot' || document.hidden) return;
+    requestAnimationFrame(t => this.frame(t)); if (Quality.ears) { Quality.hear(now); Clock.last = now; return; } if (Quality.skip(now)) return; let dt = clamp((now - Clock.last) / 1000, .0005, .1); Clock.last = now; Pad.poll(min(dt, .05)); if (this.state === 'boot' || document.hidden) return;
     const live = this.state === 'play' || this.state === 'dead' || this.state === 'menu'; if (live) { if (this.state !== 'menu') Quality.sample(dt); if (this.stopT > 0) { this.stopT -= dt; dt *= .06; } if (this.state === 'dead') dt *= .45; const c = performance.now(); this.update(dt); Quality.cpu = lerp(Quality.cpu, performance.now() - c, .05); Gfx.render(); this.dirty = false; } else if (this.dirty) { Gfx.render(); this.dirty = false; }
   }
 };

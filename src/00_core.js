@@ -78,3 +78,5 @@ const TEST = window.__TG_TEST || null;
 
 /** A mouse and keyboard, not a touch screen. */
 const PC = (() => { try { return matchMedia('(hover:hover) and (pointer:fine)').matches; } catch (_) { return false; } })();
+/** iPhones and iPads hide how many cores and how much memory they have, so they are not judged by that. */
+const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
