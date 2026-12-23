@@ -99,8 +99,8 @@ const Game = {
   menuCam(dt) {
     const port = Gfx.h > Gfx.w, set = UI.cur === 'setup', c = Gfx.cam, W = Gfx.w, H = Gfx.h, g = UI.gap || [.34, .74], k = 1 - Math.exp(-9 * dt); this.menuYaw += dt * .1;
     // upright, the sock fills the space between the logo and the buttons, whatever the screen
-    const wd = clamp(3.3 / max(.1, g[1] - g[0]), 5.6, 17), wy = .5 - (g[0] + g[1]) / 2; if (!this.mz || this.mw !== W * 1e5 + H) { this.mz = wd; this.my = wy; this.mw = W * 1e5 + H; } this.mz += (wd - this.mz) * k; this.my += (wy - this.my) * k;
-    const a = sin(this.menuYaw) * .42 + .25, d = port ? this.mz : 5.2; const y = P.y + 1.05; P.yaw = 0; Hero.wave = Hero.wave;
+    const tall = max(2, (HEROES[Hero.id || 'tubbs'].tall || 2.35) * (P.size || 1)), wd = clamp(1.4 * tall / max(.1, g[1] - g[0]), 5, 19), wy = .5 - (g[0] + g[1]) / 2; if (!this.mz || this.mw !== W * 1e5 + H) { this.mz = wd; this.my = wy; this.mw = W * 1e5 + H; } this.mz += (wd - this.mz) * k; this.my += (wy - this.my) * k;
+    const a = sin(this.menuYaw) * .42 + .25, d = port ? this.mz : 2.2 * tall; const y = P.y + .447 * tall; P.yaw = 0; Hero.wave = Hero.wave;
     const x = P.x + sin(a) * d, z = P.z + cos(a) * d; c.position.set(x, max(P.y + 1.7, T.height(x, z) + .6), z); c.lookAt(P.x, y, P.z); if (port) c.setViewOffset(W, H, 0, H * this.my, W, H); else c.setViewOffset(W, H, W * (set ? .24 : .25), set ? 0 : H * -.17, W, H); if (c.fov !== 40) { c.fov = 40; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   },
   frame(now) {

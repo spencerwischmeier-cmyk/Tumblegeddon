@@ -73,7 +73,7 @@ const World = {
     if (L === 'flannel') { put('pine', 225, { s0: .75, s1: 1.7, col: .32, h: 3 }); put('pom', 150, { s0: .6, s1: 1.6, tint: [0xffffff, 0xe9ecff] }); put('flower', 60, { s0: .7, s1: 1.1, tint: [0xff5a5f, 0xffd23f] }); put('bigbutton', 22, { s0: 1, s1: 2, sink: -.1, tint: [0xff5a5f, 0xffd23f, 0x4fae62], lean: .5, col: .9, h: .5 }); put('safety', 10, { s0: .9, s1: 1.4, lean: .3, col: .4, h: 3 }); put('line', 7, { s0: .95, s1: 1.15, ny: .97, sink: .1 }); }
     this.tick = 0;
   },
-  cost() { return floor(16 * pow(1.3, Run.chests)); },
+  cost() { return max(5, floor(16 * pow(1.3, Run.chests) * S.deal)); },
 
   update(dt) {
     const px = P.x, pz = P.z, t = Clock.t, cost = this.cost();

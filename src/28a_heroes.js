@@ -126,7 +126,7 @@ const Hero = {
     const g = this.ghost = new THREE.Mesh(this.mesh.geometry, gm); g.frustumCulled = false; g.matrixAutoUpdate = false; g.matrix = this.mesh.matrix; g.matrixWorld = this.mesh.matrixWorld; g.renderOrder = 6.4; this.mesh.renderOrder = 6.5; Gfx.scene.add(g);
   },
   geo(id) { return this.geos[id] || (this.geos[id] = heroGeo(id)); },
-  set(id) { this.id = id; this.mesh.geometry = this.ghost.geometry = this.geo(id); },
+  set(id) { this.id = id; P.size = HEROES[id].size || 1; this.mesh.geometry = this.ghost.geometry = this.geo(id); },
   bones() { return this.mat.uniforms.uBones.value; },
   part(i, px, py, pz, rx, ry, rz, s = 1, dx = 0, dy = 0, dz = 0) {
     const B = this.bones()[i]; _e1.set(rx, ry, rz); _q1.setFromEuler(_e1); _s1.set(s, s, s); _p1.set(px + dx, py + dy, pz + dz);

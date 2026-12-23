@@ -30,7 +30,7 @@ const Fx = {
     this.shards = new Pool(WeaponGeo.shard(), n, objMat(), { order: 2 });
     /* soft puffs, rings and sparkles, always facing the camera */
     const p = this.PF; this.p = { i: 0, x: new Float32Array(p), y: new Float32Array(p), z: new Float32Array(p), vx: new Float32Array(p), vy: new Float32Array(p), vz: new Float32Array(p), t: new Float32Array(p), T: new Float32Array(p).fill(1), a: new Float32Array(p), b: new Float32Array(p), al: new Float32Array(p), r: new Float32Array(p), k: new Uint8Array(p), c: new Int32Array(p), add: new Float32Array(p), drag: new Float32Array(p) };
-    this.puffs = new FxPool(...QUAD, p, `
+    this.puffs = new FxPool(...QUAD, p + 130, `
       varying vec2 v; varying vec4 vc; varying vec4 k; varying vec3 sl; uniform vec3 uSunDir;
       void main(){ v=position.xy; vc=iB; k=vec4(iC.yz,iC.w,iC.x); float c=cos(iC.x),s=sin(iC.x); vec4 q=viewMatrix*vec4(iA.xyz,1.); float nr=smoothstep(1.6,7.,-q.z); vc.a*=nr; sl=mat3(viewMatrix)*uSunDir; sl.xy=vec2(c*sl.x+s*sl.y,c*sl.y-s*sl.x); q.xy+=vec2(c*v.x-s*v.y,s*v.x+c*v.y)*iA.w*(.35+.65*nr); q.z+=iC.y<.5?iA.w*.35:0.; gl_Position=vc.a<.01?vec4(0.,0.,-9.,1.):projectionMatrix*q; }`, `
       varying vec2 v; varying vec4 vc; varying vec4 k; varying vec3 sl; ${GLSL_TONE} uniform float uDirect; uniform sampler2D uMat; uniform vec3 uSunCol,uSkyCol;
@@ -55,7 +55,7 @@ const Fx = {
       void main(){ vec4 t=texture(uFont,v); float a=t.a*vc.a; if(a<.02) discard; vec3 c=mix(vec3(.13,.07,.2),pow(vc.rgb,vec3(.4545)),t.r); gl_FragColor=vec4(c*a,a); }`, { order: 30, depthTest: false, uniforms: { uFont: { value: this.font } } });
     /* lightning, tethers and trails */
     const b = this.BM; this.b = { i: 0, d: new Float32Array(b * 10), t: new Float32Array(b), T: new Float32Array(b).fill(1) };
-    this.beams = new FxPool([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], [0, 1, 2, 0, 2, 3], b + 60, `
+    this.beams = new FxPool([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], [0, 1, 2, 0, 2, 3], b + 320, `
       varying vec2 v; varying vec4 vc; varying float k;
       void main(){ v=position.xy; vc=vec4(iC.rgb,iB.w); k=iC.w; vec3 d=iB.xyz-iA.xyz, p=iA.xyz+d*position.x; vec3 s=normalize(cross(d,cameraPosition-p)+vec3(1e-5)); p+=s*position.y*iA.w; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, `
       varying vec2 v; varying vec4 vc; varying float k; ${GLSL_TONE} uniform float uDirect;
@@ -66,14 +66,15 @@ const Fx = {
     const dvs = lift => `${GLSL_HEIGHT} varying vec2 v; varying vec4 vc; varying vec3 k;
       void main(){ v=position.xz; vc=iB; k=iC.xyz; float c=cos(iA.w),s=sin(iA.w); vec2 q=v*vec2(iC.w>0.?iC.w:iA.z,iA.z); vec2 w=iA.xy+vec2(c*q.x+s*q.y,c*q.y-s*q.x);
         float h=max(terrainH(w),iC.z)+${lift}; gl_Position=projectionMatrix*viewMatrix*vec4(w.x,h,w.y,1.); }`;
-    this.decals = new FxPool(V, I, 90, dvs('.07'), `
+    this.decals = new FxPool(V, I, 130, dvs('.07'), `
       varying vec2 v; varying vec4 vc; varying vec3 k; uniform float uTime,uDirect; ${GLSL_TONE}
       void main(){ float r=length(v), a=0.; vec3 c=vc.rgb; float ad=0.;
         if(k.x<1.5){ float rim=smoothstep(.88,.93,r)*smoothstep(1.,.98,r), fill=smoothstep(k.y+.02,k.y-.02,r); a=rim*.95+fill*.42+.16; a*=step(r,1.); }                       // 1 warning circle
         else if(k.x<2.5){ a=smoothstep(.62,.95,r)*smoothstep(1.,.965,r); ad=.55; c*=1.4; }                                                                                   // 2 shockwave
         else if(k.x<3.5){ float an=atan(v.y,v.x); float d=step(.35,fract(an*3.8197+uTime*.4)); a=smoothstep(.9,.93,r)*smoothstep(1.,.985,r)*d+smoothstep(1.,.2,r)*.12+smoothstep(k.y+.01,k.y-.01,r)*.3; } // 3 magic circle
         else if(k.x<4.5){ float an=atan(v.y,v.x)+k.y, w=.72+.12*sin(an*5.)+.08*sin(an*11.+1.7)+.05*sin(an*17.); a=smoothstep(w,w*.35,r)*.62; }                               // 4 scorch
-        else { a=smoothstep(1.,.2,r); ad=.75; }                                                                                                                              // 5 glow
+        else if(k.x<5.5) { a=smoothstep(1.,.2,r); ad=.75; }                                                                                                                  // 5 glow
+        else { float an=atan(v.y,v.x)+k.y, w=.8+.09*sin(an*3.+uTime*1.6)+.06*sin(an*5.-uTime*2.3); float e=smoothstep(w,w-.05,r); vec2 h=v-vec2(-.26,.3)*w; float s=smoothstep(.17,.1,length(h*vec2(1.,1.9))); a=e*(.5+.4*smoothstep(w-.2,w-.04,r)); c=mix(c,vec3(1.35,1.5,1.6),max(s,.5*smoothstep(w-.13,w-.05,r)*e)); a=max(a,s*e*.95); }   // 6 puddle
         a*=vc.a; if(a<.004) discard; if(uDirect>.5) c=tone(c); gl_FragColor=vec4(c*a,a*(1.-ad)); }`, { order: 10, poly: true });
     const SV = [], SI = []; for (let j = 0; j <= 16; j++) for (let i = 0; i <= 2; i++) SV.push(i - 1, 0, j / 8 - 1); for (let j = 0; j < 16; j++) for (let i = 0; i < 2; i++) { const a = j * 3 + i; SI.push(a, a + 3, a + 4, a, a + 4, a + 1); }
     this.lanes = new FxPool(SV, SI, 14, dvs('.08'), `
@@ -112,7 +113,13 @@ const Fx = {
     n.s = (.4 + min(.42, Math.log10(1 + n.v) * .1)) * (1 + n.crit * .22); n.c = hex || (n.crit > 1 ? 0xff4d6d : n.crit ? 0xffc21a : 0xffffff);
   },
   label(txt, x, y, z, hex, size = .6, T = 1.1) { const n = this.num[this.ni = (this.ni + 1) % this.NU]; n.on = true; n.txt = txt; n.x = x; n.y = y; n.z = z; n.vx = 0; n.vy = 2.4; n.t = n.T = T; n.uid = -2; n.s = size; n.c = hex; n.pop = 1; n.crit = 0; },
-  /** Queue a ground mark for this frame. type: 1 warning 2 shock 3 magic 4 scorch 5 glow */
+  /** A beam for this frame only. */
+  ray(x0, y0, z0, x1, y1, z1, hex, w, alpha = 1, trail = 0) { const c = lc(hex); this.beams.raw(x0, y0, z0, w, x1, y1, z1, alpha, c[0], c[1], c[2], trail); },
+  /** Part of a circle that follows the ground: a wall of sound. */
+  arc(x, y, z, r, a, half, hex, w, alpha) { if (r < .4) return; const n = 8; let X, Y, Z; for (let i = 0; i <= n; i++) { const b = a - half + i / n * half * 2, u = x + sin(b) * r, v = z + cos(b) * r, h = max(T.height(u, v) + .75, y - 1.5); if (i) this.ray(X, Y, Z, u, h, v, hex, w * (1 - pow(abs(i - .5 - n / 2) / (n / 2), 3) * .7), alpha); X = u; Y = h; Z = v; } },
+  /** A soap bubble, for this frame only. */
+  bubble(x, y, z, r, hex) { const c = lc(hex), P0 = this.puffs, t = Clock.t; P0.raw(x, y, z, r * 1.12, c[0], c[1], c[2], .95, 0, 1, .25, .4); P0.raw(x, y, z, r * .98, 1, .72, .93, .5, 0, 1, .4, .4); P0.raw(x, y, z, r * .95, c[0], c[1], c[2], .2, t, 0, .9, .35); P0.raw(x, y + r * .42, z, r * .3, 1, 1, 1, .95, .4, 2, .6, .2); },
+  /** Queue a ground mark for this frame. type: 1 warning 2 shock 3 magic 4 scorch 5 glow 6 puddle */
   mark(type, x, z, r, hex, alpha = 1, prog = 0, y = -999, rot = 0) { const c = lc(hex); this.decals.raw(x, z, r, rot, c[0], c[1], c[2], alpha, type, prog, y, 0); },
   lane(x, z, len, wid, yaw, hex, alpha, prog, y = -999) { const c = lc(hex); this.lanes.raw(x + sin(yaw) * len / 2, z + cos(yaw) * len / 2, len / 2, yaw, c[0], c[1], c[2], alpha, 1, prog, y, wid / 2); },
   blob(x, z, r, a, y = -999) { this.blobs.raw(x, z, r, 0, 0, 0, 0, a, 0, 0, y, 0); },

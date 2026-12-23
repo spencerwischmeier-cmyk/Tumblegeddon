@@ -160,7 +160,7 @@ const E = {
       else if (st === 2) { pitch = this.rot[i]; s *= min(1, this.tm[i] * 5); }
       else if (f.ai === 'hop') { const k = max(0, sin(ph)); y += k * .75 * s; q += (k > 0 ? .16 : -.2 * abs(sin(ph))) * 1; }
       if (this.air[i] && st === 1 && f.ai !== 'roll') pitch = clamp(this.vy[i] * -.03, -.4, .5);
-      const tint = this.bl[i] ? 0xff9d9d : this.el[i] ? 0xffe08a : f.id === 'bunny' ? T.level.lintTint || 0xffffff : 0xffffff, w = 1 - q * .55;
+      const tint = this.bl[i] ? 0xff9d9d : this.el[i] ? 0xffe08a : this.slow[i] > 1 ? 0xb4deff : f.id === 'bunny' ? T.level.lintTint || 0xffffff : 0xffffff, w = 1 - q * .55;
       p.putS(this.x[i], y, this.z[i], this.yaw[i], s * w, s * (1 + q), s * w, pitch, tint, clamp01(this.fl[i]) * fk + (this.bl[i] ? .13 : 0), 0, ph);
       if (st === 1) { if (Quality.blobs) Fx.blob(this.x[i], this.z[i], this.r[i] * 1.35, .34, f.hover ? -999 : this.y[i] > T.height(this.x[i], this.z[i]) + .6 && !this.air[i] ? this.y[i] : -999); if (this.el[i]) { Fx.mark(5, this.x[i], this.z[i], this.r[i] * 2.4, 0xffc93c, .55, 0, this.y[i] - .3); const k = this.hp[i] / this.mhp[i]; Combat.bar(this.x[i], this.y[i] + this.h[i] + .5, this.z[i], k, 1.5); } }
     }
@@ -202,7 +202,7 @@ const Bullets = {
       b.t -= dt; b.x += b.vx * dt; b.z += b.vz * dt; const g = T.height(b.x, b.z);
       if (b.hug) b.y = damp(b.y, g + .95, 6, dt); else { b.vy -= 14 * dt; b.y += b.vy * dt; }
       if (b.t <= 0 || b.y < g - .1) { b.on = false; Fx.puff(b.x, b.y, b.z, 0, 1, 0, b.c, .2, .6, .25, .7); continue; }
-      const dx = P.x - b.x, dy = P.y + .9 - b.y, dz = P.z - b.z, R = b.r + .45; if (dx * dx + dz * dz < R * R && abs(dy) < 1.15) { b.on = false; Combat.hurt(b.d, -b.vx, -b.vz, -1, b.by || 'Boo-tton-Up'); continue; }
+      const dx = P.x - b.x, dy = P.y + .9 - b.y, dz = P.z - b.z, R = b.r + .45 * P.size; if (dx * dx + dz * dz < R * R && abs(dy) < 1.15) { b.on = false; if (S.brolly && Math.random() < S.brolly) { Fx.puff(b.x, b.y, b.z, 0, 1, 0, 0x9ff0ff, .4, 1.3, .25, .9, 1, .5); Fx.shard(b.x, b.y, b.z, -b.vx * .5, 7, -b.vz * .5, b.c, 1.2, .7); Sfx.play('block', .4, 1.4); continue; } Combat.hurt(b.d, -b.vx, -b.vz, -1, b.by || 'Boo-tton-Up'); continue; }
       this.pool.put(b.x, b.y, b.z, Clock.t * 7, b.r * 2.9, b.c, .25); Fx.mark(5, b.x, b.z, b.r * 3, b.c, .4);
     }
     this.pool.end();

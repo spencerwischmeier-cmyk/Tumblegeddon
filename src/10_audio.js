@@ -149,11 +149,25 @@ const SFX = {
   back(v) { Snd.tone({ k: 'triangle', f: 700, f2: 420, t: .07, v: .612 * v }); },
   buy(v) { SFX.coin(v, 1); [523, 659, 784, 1047].forEach((f, i) => Snd.tone({ k: 'square', f, t: .22, v: .12 * v, at: .1 + i * .06, lp: 4500 })); },
   die(v) { [440, 392, 330, 262, 196].forEach((f, i) => Snd.tone({ k: 'sawtooth', f, f2: f * .9, t: .3, v: .18 * v, at: i * .17, lp: 1300, vib: 8 })); },
-  tick(v) { Snd.tone({ k: 'square', f: 1200, t: .03, v: .32 * v, lp: 4000 }); }
+  tick(v) { Snd.tone({ k: 'square', f: 1200, t: .03, v: .32 * v, lp: 4000 }); },
+  sizzle(v) { Snd.hiss({ k: 'highpass', f: 4200, t: .45, v: .16 * v }); },
+  cointoss(v, r) { for (let i = 0; i < 4; i++) Snd.tone({ k: 'square', f: rnd(1700, 2900) * r, t: .07, v: .07 * v, at: i * .035, lp: 7000 }); Snd.hiss({ f: 5200, t: .12, v: .12 * v }); },
+  swing(v, r) { Snd.hiss({ f: 260 * r, f2: 900 * r, t: .3, v: .4 * v, q: 1.4 }); Snd.hiss({ f: 900 * r, f2: 240 * r, t: .3, v: .3 * v, q: 1.4, at: .24 }); },
+  star(v, r) { Snd.hiss({ f: 3200 * r, f2: 6800, t: .12, v: .3 * v, q: 3 }); Snd.tone({ k: 'triangle', f: 2400 * r, f2: 2900 * r, t: .12, v: .08 * v }); },
+  bass(v, r) { Snd.tone({ f: 165 * r, f2: 48, t: .26, v: .8 * v }); Snd.tone({ k: 'square', f: 110 * r, f2: 60, t: .12, v: .16 * v, lp: 900 }); },
+  blow(v, r) { Snd.tone({ f: 340 * r, f2: 900 * r, t: .11, v: .26 * v }); },
+  clang(v, r) { for (const [f, a] of [[520, .2], [811, .14], [1240, .1]]) Snd.tone({ k: 'triangle', f: f * r, t: .3, v: a * v }); Snd.tone({ f: 140, f2: 40, t: .22, v: .5 * v }); },
+  snap(v, r) { Snd.hiss({ f: 3000 * r, t: .05, v: .5 * v }); Snd.tone({ k: 'square', f: 1100 * r, f2: 300, t: .06, v: .2 * v, lp: 3600 }); },
+  chomp(v, r) { for (const a of [0, .08]) Snd.tone({ k: 'square', f: 900 * r, f2: 420 * r, t: .03, v: .16 * v, at: a, lp: 3200 }); },
+  punch(v, r) { Snd.tone({ k: 'triangle', f: 300 * r, f2: 640 * r, t: .1, v: .14 * v, vib: 40, vr: 14 }); Snd.tone({ f: 190 * r, f2: 60, t: .16, v: .6 * v }); Snd.hiss({ f: 1600, t: .07, v: .34 * v }); },
+  twister(v) { Snd.hiss({ f: 380, f2: 1500, t: .9, v: .3 * v, a: .25, q: 2.4 }); },
+  ring(v) { for (let i = 0; i < 14; i++) Snd.tone({ k: 'square', f: i & 1 ? 2093 : 1760, t: .05, v: .1 * v, at: i * .062, lp: 6000 }); },
+  freeze(v) { [2637, 2093, 1760, 1319].forEach((f, i) => Snd.tone({ k: 'triangle', f, t: .4, v: .1 * v, at: i * .05 })); Snd.hiss({ k: 'highpass', f: 5200, t: .5, v: .14 * v }); },
+  hole(v) { Snd.tone({ f: 40, f2: 190, t: 1.6, v: .4 * v, a: 1.2, vib: 7, vr: 10 }); Snd.hiss({ f: 160, f2: 900, t: 1.6, v: .26 * v, a: 1.3, q: 1.4 }); }
 };
 
 /* Shortest time between two of the same, and how far the music steps back for a big moment (to what level, for how long). */
-const GAP = { hit: .05, crit: .1, kill: .04, squish: .12, killBig: .08, xp: .045, coin: .05, squeak: .09, needle: .05, zap: .07, boom: .07, pop: .06, pew: .09, quack: .1, bowl: .05, steam: .12, whoosh: .1, toss: .08, splat: .06, catch: .08, step: .09 };
+const GAP = { sizzle: .3, cointoss: .12, swing: .2, star: .08, bass: .1, blow: .07, clang: .08, snap: .07, chomp: .07, punch: .07, twister: .2, hit: .05, crit: .1, kill: .04, squish: .12, killBig: .08, xp: .045, coin: .05, squeak: .09, needle: .05, zap: .07, boom: .07, pop: .06, pew: .09, quack: .1, bowl: .05, steam: .12, whoosh: .1, toss: .08, splat: .06, catch: .08, step: .09 };
 const DIP = { horn: [.35, 1.5], bossDie: [.3, 1.7], final: [.25, 2.1], win: [.12, 3.4], over: [.1, 5], prize: [.2, 2.6], level: [.6, 1.1], gong: [.55, .7], slam: [.7, .3], die: [.2, 2.2], revive: [.45, 1] };
 const ALT = { squish: 'kill', strike: 'bowl', revive: 'heal', win: 'level', over: 'die', prize: 'rare', zip: 'click' };   // which stand-in covers for sounds that only exist as recordings
 const Sfx = {

@@ -1,6 +1,6 @@
 /* Tumblegeddon keeps the whole game on your device, so it starts fast and plays without a connection.
    Every new version gets its own store, and the old one is thrown away. */
-const STORE = 'tumblegeddon-3046a8a8ec';
+const STORE = 'tumblegeddon-c40fe8260e';
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/favicon-32.png'];
 
 self.addEventListener('install', e => {

@@ -1,12 +1,12 @@
 {
   "name": "tumblegeddon",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "A 3D survivor roguelike about one lost sock",
   "type": "commonjs",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/boot.mjs && node test/reqs.mjs && node test/pad.mjs && node test/pcpad.mjs && node test/site.mjs"
+    "test": "node test/boot.mjs && node test/reqs.mjs && node test/items.mjs && node test/rows.mjs && node test/pad.mjs && node test/pcpad.mjs && node test/site.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",

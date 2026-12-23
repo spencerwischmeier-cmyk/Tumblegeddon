@@ -21,7 +21,7 @@ window.Bot = {
   },
   choose(o) { const { Run, Arms } = __G; let b = o[0], bs = -1; for (const c of o) { let s = c.r * 1.1 + Math.random() * 1.2; if (c.k === 'wnew') s += Arms.list.length < 3 ? 2.6 : 1.2; if (c.k === 'pnew') s += 1; if (c.id === 'starch' || c.id === 'spin' || c.id === 'pair') s += .8; if (s > bs) { bs = s; b = c; } } return b; },
   run(o) {
-    const { Game, Run, P, E, S, Arms, UI, Director, Boss, Save, World } = __G, log = [], dt = 1 / 30; this.skill = o.skill ?? 1; this.gateAt = o.gateAt || 400; this.roam = null; Game.begin(o.hero, o.level || 0); let nextLog = 60, ld = 0, lk = 0, minHp = 1, stuck = 0, lx = 0, lz = 0, bossLog = [], seen = {}; const t0 = performance.now();
+    const { Game, Run, P, E, S, Arms, UI, Director, Boss, Save, World } = __G, log = [], dt = 1 / 30; this.skill = o.skill ?? 1; this.gateAt = o.gateAt || 400; this.roam = null; Game.begin(o.hero, o.level || 0); if (o.arm) { Save.data.weapons = [o.arm]; Arms.list = [__G.makeWeapon(o.arm)]; } let nextLog = 60, ld = 0, lk = 0, minHp = 1, stuck = 0, lx = 0, lz = 0, bossLog = [], seen = {}; const t0 = performance.now();
     while (Game.state !== 'over' && Run.t < (o.max || 960)) {
       if (Game.state === 'play') { this.think(dt); if (o.god) P.hp = S.maxHp; Game.update(dt); }
       else if (Game.state === 'dead') Game.update(dt);

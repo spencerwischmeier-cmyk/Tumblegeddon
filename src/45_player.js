@@ -20,7 +20,7 @@ const P = {
 
   step(dt) {
     const I = Input.out, sy = sin(Cam.yaw), cy = cos(Cam.yaw), wx = sy * I.y - cy * I.x, wz = cy * I.y + sy * I.x, wl = min(1, hypot(wx, wz));
-    const run = PH.RUN * S.move * (this.wet && !this.slide ? .8 : 1), n = this.n; let spd = this.speed();
+    const run = PH.RUN * S.move * (this.wet && !this.slide && !S.wade ? .8 : 1), n = this.n; let spd = this.speed();
     this.slideCd = max(0, this.slideCd - dt); this.springT = max(0, this.springT - dt);
     if (!I.slide) this.lock = false;
     T.normal(this.x, this.z, n); if (T.onSolidAt >= 0) this.solidNormal(n);
@@ -65,7 +65,7 @@ const P = {
       const first = this.ground || this.coyote > 0;
       if (first || this.airJ < S.jumps) {
         Input.jumpBuf = 0; if (!first) { this.airJ++; Hero.tumble = 1; }
-        this.vy = PH.JUMP * (first ? 1 : .96) + max(0, first ? this.vyG : 0) * .85; this.ground = false; this.coyote = 0; this.jumpCut = true;
+        this.vy = PH.JUMP * sqrt(S.jump) * (first ? 1 : .96) + max(0, first ? this.vyG : 0) * .85; this.ground = false; this.coyote = 0; this.jumpCut = true;
         if (first && this.speed() > 17) Hero.tumble = 1;
         Hero.squash(5.5); Hero.jawT = .5; Fx.jump(!first); Sfx.jump(this.airJ);
       }
@@ -116,7 +116,7 @@ const P = {
       if (wantSlide && !this.lock && this.speed() > 3) { this.slide = true; this.slideT = 0; }
       this.vyG = clamp(-(n.x * this.vx + n.z * this.vz) / n.y, -20, 20);
     }
-    this.vy = 0; Hero.squash(-clamp(fall * .32, 1.2, 7)); Fx.land(fall); if (fall > 7) Sfx.land(fall);
+    this.vy = 0; Hero.squash(-clamp(fall * .32, 1.2, 7)); Fx.land(fall); if (fall > 7) Sfx.land(fall); Items.landed(fall);
   },
   solidNormal(n) {
     const i = T.onSolidAt, S0 = T.sol, dy = S0.y2[i] - S0.y1[i];
@@ -128,4 +128,4 @@ const _n1 = { x: 0, y: 1, z: 0 }, _p2 = { x: 0, y: 0, z: 0 };
 T.onSolidAt = -1;
 
 /** Everything that upgrades can change. Recomputed whenever the build changes. */
-const S = { move: 1, slide: 1, jumps: 0 };
+const S = { move: 1, slide: 1, jumps: 0, jump: 1 };

@@ -11,13 +11,18 @@ const Combat = {
 
   /** Hurt a foe. src = weapon object or -1. Never queries the grid, so callers may be walking grid results. */
   hit(i, dmg, src, kx = 0, kz = 0, o = {}) {
-    if (E.st[i] !== 1) return false; let crit = 0;
+    if (E.st[i] !== 1) return false; let crit = 0, six = 0; const base = dmg;
     if (!o.noCrit) { crit = floor(S.crit) + (Math.random() < S.crit % 1 ? 1 : 0); if (crit) dmg *= 1 + (S.critD - 1) * crit; }
-    dmg *= S.dmg * (E.el[i] ? S.giant : 1) * rnd(.92, 1.08); if (S.momentum) dmg *= 1 + S.momentum * max(0, P.speed() - PH.RUN);
+    if (S.first && E.hp[i] > E.mhp[i] * .995) dmg *= 1 + S.first; if (S.near || S.far) { const dx = E.x[i] - P.x, dz = E.z[i] - P.z, q = dx * dx + dz * dz; if (q < 25) dmg *= 1 + S.near; else if (q > 64) dmg *= 1 + S.far; }
+    if (S.dice && src !== -1 && Math.random() < S.dice) { dmg *= 6; six = 1; }
+    dmg *= S.dmg * Items.pow * (E.el[i] || FOES[E.ty[i]].boss ? S.giant : 1) * rnd(.92, 1.08); if (S.momentum) dmg *= 1 + S.momentum * max(0, P.speed() - PH.RUN);
     E.hp[i] -= dmg; if (E.fl[i] <= -1) E.fl[i] = 1; E.sq[i] = -.28; const m = 1 / (FOES[E.ty[i]].mass * (E.el[i] ? 3 : 1)); E.kx[i] = clamp(E.kx[i] + kx * m, -26, 26); E.kz[i] = clamp(E.kz[i] + kz * m, -26, 26);
     if (src !== -1) src.dealt += min(dmg, E.hp[i] + dmg); Run.dmg += dmg;
     Fx.number(dmg, E.x[i], E.y[i] + E.h[i] + .2, E.z[i], crit, E.uid[i]);
     if (crit && chance(Fx.hot > 2 ? .15 : .5)) Fx.pow(E.x[i], E.y[i] + E.h[i] * .6, E.z[i], .75 + E.r[i] * .5, crit > 1 ? 0xff5c7a : 0xffc93c);
+    if (six && Clock.t - (this.sixT || 0) > .4) { this.sixT = Clock.t; Fx.label('SIX!', E.x[i], E.y[i] + E.h[i] + .9, E.z[i], 0xffe14d, .6, .8); }
+    if (crit && S.popP && src !== -1 && Math.random() < S.popP) { this.blast(E.x[i], E.y[i], E.z[i], 2.4 * S.size, base * .7, 0xff8ad0, .05, -1, 'pop'); Fx.burst(E.x[i], E.y[i] + .8, E.z[i], [0xff5c9e, 0x5fb8ff, 0xffe14d, 0x7ad9a0], 6, 7, .7, 8); }
+    if (S.exec && E.hp[i] > 0 && !FOES[E.ty[i]].boss && E.hp[i] < E.mhp[i] * S.exec) { E.hp[i] = 0; Fx.puff(E.x[i], E.y[i] + E.h[i] * .5, E.z[i], 0, 1, 0, 0xffffff, .3, 1.2, .3, .9, 2, .5); }
     Items.onHit(i, dmg); Sfx.hit(crit, E.x[i], E.z[i]);
     if (E.hp[i] <= 0) { E.kill(i, E.kx[i] + kx, E.kz[i] + kz, src); return true; } return false;
   },
@@ -35,18 +40,18 @@ const Combat = {
 
   hurt(d, dx, dz, who, by) {
     if (P.inv > 0 || Run.over || Game.state !== 'play') return;
-    if (Items.block()) { P.inv = .5; return; }
-    if (P.slide && P.speed() > 10) d *= .55; d = max(1, d * (1 - S.armor / (S.armor + 60)));
+    if (Items.dodge()) return; if (Items.block()) { P.inv = .5; return; }
+    if (P.slide && P.speed() > 10) d *= .55; d = max(1, d * (1 - S.armor / (max(0, S.armor) + 60)) - S.soak);
     P.hp -= d; P.inv = .55; Hero.flash = 1; Hero.squash(-4); Hero.jawT = .8; Run.taken += d; const nm = by || (who >= 0 ? FOES[E.ty[who]].name : 'Bad luck'); Run.by = nm; Run.hits[nm] = (Run.hits[nm] || 0) + d; Cam.addShake(.38); UI.ouch(d); Sfx.play('ouch', 1); vibe(35);
     const l = hypot(dx, dz) || 1; if (P.ground && !P.slide) { P.vx -= dx / l * 5; P.vz -= dz / l * 5; }
     Fx.number(d, P.x, P.y + 2.2, P.z, 1, -1, 0xff5a5f); Fx.burst(P.x, P.y + 1, P.z, [HERO_LOOK[Hero.id].base, 0xffffff], 5, 4, .7);
     if (who >= 0 && S.thorns) this.hit(who, S.thorns, -1, -dx / l * 9, -dz / l * 9);
-    if (P.hp <= 0) Items.revive() || Game.die();
+    if (P.hp <= 0) Items.revive() || Game.die(); else Items.onHurt();
   },
   heal(v, show = true) { if (P.hp <= 0) return; const a = min(v, S.maxHp - P.hp); if (a <= 0) return; P.hp += a; if (show && a >= 1) Fx.number(a, P.x, P.y + 2.3, P.z, 0, -3, 0x6bf58a); },
   /** Delayed blasts, so chains of explosions ripple outward instead of recursing. */
   blast(x, y, z, r, dmg, hex, delay, src = -1, sfx = 'boom') { this.later.push({ x, y, z, r, dmg, hex, t: delay, src, sfx }); },
-  doBlast(b) { Fx.boom(b.x, b.y, b.z, b.r, b.hex); Sfx.at(b.sfx, b.x, b.z, .55); const n = Grid.circle(b.x, b.z, b.r, b.y, 4); for (let k = 0; k < n; k++) { const e = Grid.out[k], dx = E.x[e] - b.x, dz = E.z[e] - b.z, l = hypot(dx, dz) || 1; this.hit(e, b.dmg, b.src, dx / l * 9, dz / l * 9); } },
+  doBlast(b) { Fx.boom(b.x, b.y, b.z, b.r, b.hex); Sfx.at(b.sfx, b.x, b.z, .55); const n = Grid.circle(b.x, b.z, b.r, b.y, 4); for (let k = 0; k < n; k++) { const e = Grid.out[k], dx = E.x[e] - b.x, dz = E.z[e] - b.z, l = hypot(dx, dz) || 1; if (b.burn && E.burn[e] <= 0) { E.burn[e] = 3; E.burnD[e] = b.dmg * .4; } this.hit(e, b.dmg, b.src, dx / l * 9, dz / l * 9); } },
   update(dt) {
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     for (let i = this.later.length - 1; i >= 0; i--) { const b = this.later[i]; b.t -= dt; if (b.t <= 0) { this.later.splice(i, 1); this.doBlast(b); } }
